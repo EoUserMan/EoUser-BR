@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Net.Http.Json;
 
-const string defaultOwnerFriendCode = "closense#5474";
+const string defaultOwnerFriendCode = "closesense#5474";
 const string empostorBaseUrl = "http://127.0.0.1:22023/";
 var ownerFriendCode = Environment.GetEnvironmentVariable("EOUSER_OWNER_FC") ?? defaultOwnerFriendCode;
 var dataDirectory = Environment.GetEnvironmentVariable("EOUSER_DATA_DIR") ?? "/var/lib/eouser-br-site-api";
