@@ -170,7 +170,7 @@ EOF
 say "Configurando permissão limitada para reiniciar o Empostor..."
 SYSTEMCTL_BIN="$(command -v systemctl)"
 SUDOERS_FILE="/etc/sudoers.d/eouser-br-site-api"
-printf 'eouserbrapi ALL=(root) NOPASSWD: %s restart %s\\n' "$SYSTEMCTL_BIN" "$SERVICE" > "$SUDOERS_FILE"
+printf 'eouserbrapi ALL=(root) NOPASSWD: %s restart %s\n' "$SYSTEMCTL_BIN" "$SERVICE" > "$SUDOERS_FILE"
 chmod 0440 "$SUDOERS_FILE"
 visudo -cf "$SUDOERS_FILE" >/dev/null || fail "A regra sudoers não passou na validação."
 
