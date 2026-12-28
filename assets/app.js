@@ -38,9 +38,13 @@
     return data;
   }
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-  const badge = (kind) => kind === "verified"
-    ? '<span class="verified-badge" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 4l3-.1.9 2.8 2.4 1.8-.9 2.9.9 2.9-2.4 1.8-.9 2.8-3-.1-2.6 1.5-2.6-1.5-3 .1-.9-2.8-2.4-1.8.9-2.9-.9-2.9 2.4-1.8.9-2.8 3 .1Z"/><path class="badge-check" d="m8.2 12.2 2.4 2.4 5.3-5.3"/></svg></span>'
-    : '<span class="creator-mark">CC</span>';
+  const badge = (kind, color = "blue") => {
+    if (kind !== "verified") return '<span class="creator-mark">CC</span>';
+    const allowed = ["white","black","red","blue","green","yellow","purple","pink","cyan","orange","rainbow"];
+    const safeColor = allowed.includes(String(color).toLowerCase()) ? String(color).toLowerCase() : "blue";
+    const checkColor = safeColor === "white" ? "#111318" : "#ffffff";
+    return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8" style="stroke:' + checkColor + '"/></svg></span>';
+  };
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   const fmtUptime = (v) => {
     if (typeof v === "string") return v;
@@ -140,8 +144,8 @@
     try {
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
-      const badges = (p.verified ? badge("verified") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
-      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+      const badges = (p.verified ? badge("verified", p.verifyColor || "blue") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
+      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "blue") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
     } catch (e) { box.textContent = e.message; }
   });
 
