@@ -124,8 +124,9 @@ app.MapPost("/admin/login", async (AdminLoginInput input) =>
             new KeyValuePair<string, string>("password", input.Password)
         });
         using var response = await client.PostAsync("admin/login", form);
-        var cookie = handler.CookieContainer.GetCookies(new Uri(empostorBaseUrl))["empostor_admin"];
-        if (cookie is null)
+        var hasAdminCookie = handler.CookieContainer.GetCookies(new Uri(empostorBaseUrl))
+            .Cast<Cookie>().Any(c => c.Name == "empostor_admin");
+        if (!hasAdminCookie)
         {
             client.Dispose();
             return Results.Unauthorized();
