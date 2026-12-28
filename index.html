@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08090b">
+  <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
+  <title>EoUser-BR — Região oficial</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#inicio" aria-label="EoUser-BR início">
+      <span class="brand-mark">EO</span>
+      <span><b>EoUser-BR</b><small>REGIÃO DA COMUNIDADE</small></span>
+    </a>
+    <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
+    <nav id="mainNav">
+      <a href="#salas">Salas</a><a href="#regiao">Região</a><a href="#ranking">Ranking</a><a href="#criadores">Criadores</a><a href="#perfil">Perfis</a>
+      <a class="nav-admin" href="#admin">Admin Panel <span class="lock-icon">▣</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero section-wrap" id="inicio">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> SERVIDOR DA COMUNIDADE</div>
+        <h1>O Among Us<br><span>conectado ao Brasil.</span></h1>
+        <p>Encontre partidas, consulte perfis e participe da comunidade EoUser-BR.</p>
+        <div class="hero-actions">
+          <a class="button button-light" href="#salas">Ver salas <span>↗</span></a>
+          <a class="button button-outline" href="#regiao">Como conectar</a>
+        </div>
+      </div>
+      <div class="hero-panel">
+        <div class="panel-top"><span>STATUS DA REGIÃO</span><span class="status-pill" id="serverStatus"><i></i> Verificando</span></div>
+        <div class="server-name">EoUser-BR</div>
+        <div class="server-host">eouser-br.duckdns.org</div>
+        <div class="hero-metrics">
+          <div><strong id="playerCount">—</strong><span>JOGADORES</span></div>
+          <div><strong id="roomCount">—</strong><span>SALAS PÚBLICAS</span></div>
+          <div><strong id="uptime">—</strong><span>DISPONIBILIDADE</span></div>
+        </div>
+        <div class="panel-bottom"><span>EMP0STOR 2.0.2</span><span>PORTA 20992 / UDP</span></div>
+      </div>
+    </section>
+
+    <section class="section-wrap section" id="salas">
+      <div class="section-heading">
+        <div><div class="eyebrow">PARTIDAS AO VIVO</div><h2>Salas públicas</h2><p>Salas públicas visíveis no servidor neste momento.</p></div>
+        <button class="button button-outline small" id="refreshRooms">↻ Atualizar</button>
+      </div>
+      <div id="roomsList" class="rooms-grid"><div class="empty-state">Carregando salas…</div></div>
+      <p class="section-note" id="roomsUpdated">Atualização automática quando a API estiver conectada.</p>
+    </section>
+
+    <section class="section-dark" id="regiao">
+      <div class="section-wrap section region-layout">
+        <div>
+          <div class="eyebrow">ENTRE NA COMUNIDADE</div><h2>Adicione a região<br> EoUser-BR.</h2>
+          <p>Use os dados abaixo no gerador de região do Empostor e importe a região no Among Us.</p>
+          <div class="region-data">
+            <div><span>ENDEREÇO</span><b>eouser-br.duckdns.org</b><button data-copy="eouser-br.duckdns.org" aria-label="Copiar endereço">⧉</button></div>
+            <div><span>PORTA DE JOGO</span><b>20992 / UDP</b><button data-copy="20992" aria-label="Copiar porta">⧉</button></div>
+            <div><span>NOME DA REGIÃO</span><b>EoUser-BR</b><button data-copy="EoUser-BR" aria-label="Copiar nome">⧉</button></div>
+          </div>
+          <a class="button button-light" href="https://empostor.github.io/" target="_blank" rel="noopener">Documentação Empostor ↗</a>
+        </div>
+        <div class="steps-card">
+          <div class="step-tabs"><button class="step-tab active" data-platform="android">Android</button><button class="step-tab" data-platform="pc">PC</button></div>
+          <div id="androidSteps" class="step-content">
+            <ol><li>Abra o Among Us e chegue ao menu principal.</li><li>Feche o jogo completamente.</li><li>Gere o arquivo da região com os dados EoUser-BR.</li><li>Importe o arquivo seguindo as instruções do gerador para Android.</li><li>Abra o Among Us e selecione EoUser-BR na lista de regiões.</li></ol>
+          </div>
+          <div id="pcSteps" class="step-content hidden">
+            <ol><li>Gere o arquivo de região com os dados EoUser-BR.</li><li>Feche o Among Us.</li><li>Abra a pasta local de dados do Among Us.</li><li>Coloque o arquivo de região na pasta indicada pelo Empostor.</li><li>Abra o jogo e selecione EoUser-BR.</li></ol>
+            <p class="small-muted">A localização da pasta pode variar conforme a versão e a instalação do jogo.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-wrap section" id="ranking">
+      <div class="section-heading"><div><div class="eyebrow">DESTAQUES DA COMUNIDADE</div><h2>Ranking</h2><p>O ranking competitivo será exibido quando a coleta de estatísticas validadas estiver ativa.</p></div></div>
+      <div class="coming-panel"><div class="coming-icon">↗</div><div><b>Estatísticas em preparação</b><p>Partidas, vitórias, tarefas e eliminações precisam ser registradas e validadas pelo servidor. Nenhum ponto fictício será exibido.</p></div><span class="status-pill muted">EM PREPARAÇÃO</span></div>
+    </section>
+
+    <section class="section-dark" id="criadores">
+      <div class="section-wrap section creator-layout">
+        <div><div class="eyebrow">FAÇA PARTE</div><h2>Programa de<br>criadores de conteúdo.</h2><p>Envie sua solicitação para participar como CC da comunidade EoUser-BR. O Friend Code identifica seu perfil; a aprovação é feita pelo proprietário.</p></div>
+        <form class="form-card" id="ccForm">
+          <label>Friend Code do Among Us<input name="friendCode" id="ccFriendCode" placeholder="Nome#1234" maxlength="40" required></label>
+          <label>Nome que você usa<input name="displayName" placeholder="Seu nome no jogo" maxlength="40" required></label>
+          <label>Canal ou perfil de conteúdo<input name="channelUrl" placeholder="https://youtube.com/@seucanal" maxlength="240" required></label>
+          <label>Conte um pouco sobre seu conteúdo<textarea name="description" rows="3" maxlength="700" placeholder="O que você publica?"></textarea></label>
+          <button class="button button-light full" type="submit">Enviar solicitação <span>→</span></button>
+          <p class="form-feedback" id="ccFeedback" role="status"></p>
+          <small>Não informe senha, código de login ou token. O Friend Code é apenas um identificador.</small>
+        </form>
+      </div>
+    </section>
+
+    <section class="section-wrap section" id="perfil">
+      <div class="section-heading"><div><div class="eyebrow">IDENTIDADE E BADGES</div><h2>Consultar perfil</h2><p>Pesquise pelo Friend Code para ver os status públicos do perfil.</p></div></div>
+      <form class="profile-search" id="profileForm"><input id="profileCode" placeholder="Digite o Friend Code (ex.: closense#5474)" maxlength="40" required><button class="button button-light" type="submit">Pesquisar</button></form>
+      <div id="profileResult" class="profile-result hidden"></div>
+      <div class="badge-legend"><span class="verified-badge" aria-label="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 4l3-.1.9 2.8 2.4 1.8-.9 2.9.9 2.9-2.4 1.8-.9 2.8-3-.1-2.6 1.5-2.6-1.5-3 .1-.9-2.8-2.4-1.8.9-2.9-.9-2.9 2.4-1.8.9-2.8 3 .1Z"/><path class="badge-check" d="m8.2 12.2 2.4 2.4 5.3-5.3"/></svg></span> Perfil verificado <span class="creator-mark">CC</span> Criador de conteúdo</div>
+    </section>
+
+    <section class="section-dark" id="ajuda">
+      <div class="section-wrap section faq-grid">
+        <div><div class="eyebrow">CENTRAL DE AJUDA</div><h2>Tem alguma dúvida?</h2><p>Veja as respostas mais comuns sobre a região e os perfis.</p></div>
+        <div class="faq-list">
+          <details><summary>O que o comando /site faz?</summary><p>Ele mostra o Friend Code associado à conexão atual do jogador. Use esse identificador para consultar o perfil ou preencher uma solicitação de CC.</p></details>
+          <details><summary>O Friend Code é minha senha?</summary><p>Não. Ele é um identificador público do Among Us. A senha do Admin Panel é separada e nunca deve ser compartilhada.</p></details>
+          <details><summary>O ícone de verificado aparece dentro do jogo?</summary><p>O site mostra o selo gráfico. Para desenhá-lo no chat, reunião e lista de jogadores do Among Us, também será necessário um mod cliente compatível instalado nos jogadores.</p></details>
+          <details><summary>Como entro em uma sala?</summary><p>Selecione a região EoUser-BR no jogo. Para entrar em uma sala específica, use o código fornecido pelo anfitrião.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-wrap section admin-section" id="admin">
+      <div class="section-heading"><div><div class="eyebrow">ÁREA RESTRITA</div><h2>Admin Panel</h2><p>Gerencie solicitações, perfis, salas e operações do servidor.</p></div></div>
+      <div id="adminLoginCard" class="admin-login-card">
+        <form id="adminLoginForm">
+          <label>Friend Code do proprietário<input name="friendCode" value="closense#5474" autocomplete="username" required></label>
+          <label>Senha do Admin Panel<input name="password" type="password" autocomplete="current-password" placeholder="Senha configurada no servidor" required></label>
+          <button class="button button-light full" type="submit">Entrar no Admin Panel</button>
+          <p class="form-feedback" id="adminLoginFeedback" role="status"></p>
+        </form>
+        <small>Acesso administrativo protegido pela autenticação do Empostor. Friend Code não substitui a senha.</small>
+      </div>
+      <div id="adminDashboard" class="admin-dashboard hidden">
+        <div class="admin-toolbar"><b>Console do proprietário</b><button class="button button-outline small" id="adminLogout">Sair</button></div>
+        <div class="admin-tabs">
+          <button class="admin-tab active" data-admin-tab="overview">Visão geral</button>
+          <button class="admin-tab" data-admin-tab="requests">Pedidos de CC</button>
+          <button class="admin-tab" data-admin-tab="profiles">Perfis</button>
+          <button class="admin-tab" data-admin-tab="games">Salas e jogadores</button>
+          <button class="admin-tab" data-admin-tab="server">Servidor</button>
+        </div>
+        <div class="admin-pane" id="admin-overview"><div class="admin-stats" id="adminStats"></div><p class="small-muted">O painel nativo do Empostor oferece as funções completas de administração e marketplace.</p><a class="button button-light" href="https://eouser-br.duckdns.org:20991/admin" target="_blank" rel="noopener">Abrir Admin Panel completo do Empostor ↗</a></div>
+        <div class="admin-pane hidden" id="admin-requests"><div id="adminRequests" class="admin-list"></div></div>
+        <div class="admin-pane hidden" id="admin-profiles">
+          <form id="profileAdminForm" class="inline-admin-form"><input name="friendCode" placeholder="Friend Code" required><select name="field"><option value="verified">Verificado</option><option value="creator">Criador de conteúdo (CC)</option></select><select name="enabled"><option value="true">Ativar</option><option value="false">Remover</option></select><button class="button button-light" type="submit">Aplicar</button></form>
+          <div id="adminProfiles" class="admin-list"></div>
+        </div>
+        <div class="admin-pane hidden" id="admin-games"><div id="adminGames" class="admin-list"></div></div>
+        <div class="admin-pane hidden" id="admin-server">
+          <form id="broadcastForm" class="form-card compact"><label>Mensagem para todas as salas<textarea name="message" rows="2" maxlength="400" placeholder="Mensagem personalizada antes da reinicialização"></textarea></label><button class="button button-outline full" type="submit">Enviar mensagem</button><p class="form-feedback" id="broadcastFeedback"></p></form>
+          <form id="restartForm" class="form-card compact"><label>Mensagem antes de reiniciar<textarea name="message" rows="2" maxlength="400" placeholder="Ex.: O servidor será reiniciado em instantes."></textarea></label><button class="button button-danger full" type="submit">Reiniciar Empostor</button><p class="small-muted">Reinicia apenas o serviço eouser-br.service. Não reinicia o VPS nem o Caddy.</p><p class="form-feedback" id="restartFeedback"></p></form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Comunidade independente.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="assets/app.js" defer></script>
+</body>
+</html>
