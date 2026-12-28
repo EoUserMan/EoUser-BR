@@ -40,7 +40,7 @@ journalctl -u eouser-br-site-api.service -n 60 --no-pager
 ```
 
 ## Proprietário e segurança
-O Friend Code de proprietário configurado é `closense#5474`. O perfil é criado com selo verificado, CC e função owner no armazenamento do portal. O Friend Code é público e não é senha. O Admin Panel exige também a senha do Empostor; não é seguro conceder administração somente por digitar um Friend Code.
+O Friend Code de proprietário configurado é `closesense#5474`. O perfil é criado com selo verificado, CC e função owner no armazenamento do portal. O Friend Code é público e não é senha. O Admin Panel exige também a senha do Empostor; não é seguro conceder administração somente por digitar um Friend Code.
 
 ## Limites de integração
 - O comando `/site` do plugin responde com o Friend Code da conexão que enviou o comando.
