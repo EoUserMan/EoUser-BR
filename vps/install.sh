@@ -45,9 +45,12 @@ SRC="$(mktemp -d)"
 trap 'rm -f "$ARCHIVE"; rm -rf "$SRC"' EXIT
 curl -fsSL "$REPO_ARCHIVE" -o "$ARCHIVE"
 tar -xzf "$ARCHIVE" --strip-components=1 -C "$SRC"
-for required in server-api/Program.cs plugin/SiteCommand.cs plugin/SiteStartup.cs plugin/RoomCodeListener.cs; do
+for required in server-api/Program.cs plugin/EoUserBRPluginStartup.cs plugin/SiteCommand.cs plugin/SiteChatListener.cs plugin/RoomCodeListener.cs; do
   [[ -s "$SRC/$required" ]] || fail "Arquivo obrigatório ausente: $required"
 done
+# Limpa fontes antigas para que arquivos removidos (como um startup duplicado)
+# não permaneçam no build e façam o Empostor rejeitar o plugin.
+rm -rf /opt/eouser-br-site-src
 install -d /opt/eouser-br-site-src
 cp -a "$SRC/." /opt/eouser-br-site-src/
 
