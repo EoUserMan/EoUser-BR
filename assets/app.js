@@ -1,0 +1,236 @@
+(() => {
+  "use strict";
+  const API = "https://eouser-br.duckdns.org:20991/siteapi";
+  const OWNER_FC = "closense#5474";
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = 0;
+  const tokenKey = "eouserbr_admin_token";
+  const getToken = () => sessionStorage.getItem(tokenKey) || "";
+  const setFeedback = (id, message, error = false) => {
+    const el = $(id); if (!el) return;
+    el.textContent = message; el.classList.toggle("error", error);
+  };
+  const toast = (message) => {
+    const el = $("toast"); if (!el) return;
+    el.textContent = message; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  };
+  async function request(path, options = {}, admin = false) {
+    const headers = new Headers(options.headers || {});
+    if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (admin && getToken()) headers.set("Authorization", "Bearer " + getToken());
+    let response;
+    try { response = await fetch(API + path, { ...options, headers, cache: "no-store" }); }
+    catch (e) { throw new Error("Não foi possível conectar à API do EoUser-BR."); }
+    const raw = await response.text();
+    let data = null; try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw }; }
+    if (!response.ok) {
+      if (response.status === 401 && admin) logoutAdmin(false);
+      throw new Error(data?.error || data?.message || ("Erro HTTP " + response.status));
+    }
+    return data;
+  }
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const badge = (kind) => kind === "verified"
+    ? '<span class="verified-badge" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 4l3-.1.9 2.8 2.4 1.8-.9 2.9.9 2.9-2.4 1.8-.9 2.8-3-.1-2.6 1.5-2.6-1.5-3 .1-.9-2.8-2.4-1.8.9-2.9-.9-2.9 2.4-1.8.9-2.8 3 .1Z"/><path class="badge-check" d="m8.2 12.2 2.4 2.4 5.3-5.3"/></svg></span>'
+    : '<span class="creator-mark">CC</span>';
+  const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
+  const fmtUptime = (v) => {
+    if (typeof v === "string") return v;
+    if (typeof v === "number") {
+      const d = Math.max(0, v); const h = Math.floor(d / 3600), m = Math.floor((d % 3600) / 60);
+      return h ? h + "h " + m + "m" : m + "m";
+    }
+    return "—";
+  };
+
+  async function loadPublicStatus() {
+    const statusPill = $("serverStatus");
+    try {
+      const data = await request("/status");
+      const online = data?.online !== false && data?.healthy !== false;
+      if (statusPill) {
+        statusPill.classList.toggle("offline", !online);
+        statusPill.innerHTML = '<i></i> ' + (online ? "Online" : "Indisponível");
+      }
+      $("playerCount").textContent = data?.playerCount ?? data?.players ?? "—";
+      $("roomCount").textContent = data?.gameCount ?? data?.totalGames ?? "—";
+      $("uptime").textContent = fmtUptime(data?.uptimeSeconds ?? data?.uptime);
+    } catch {
+      if (statusPill) { statusPill.classList.add("offline"); statusPill.innerHTML = "<i></i> API offline"; }
+      $("playerCount").textContent = "—"; $("roomCount").textContent = "—"; $("uptime").textContent = "—";
+    }
+  }
+  async function loadRooms() {
+    const list = $("roomsList"); if (!list) return;
+    try {
+      const response = await request("/rooms");
+      const rooms = Array.isArray(response) ? response : (response?.games || response?.rooms || []);
+      $("roomCount").textContent = rooms.length;
+      if (!rooms.length) {
+        list.innerHTML = '<div class="empty-state">Nenhuma sala pública encontrada no momento.</div>';
+      } else {
+        list.innerHTML = rooms.map((room) => {
+          const code = room.code || room.gameCode || "??????";
+          const players = room.playerCount ?? room.players?.length ?? 0;
+          const max = room.maxPlayers ?? room.maxPlayerCount ?? "—";
+          return '<article class="room-card"><div class="room-card-top"><div><div class="room-code">' + esc(code) + '</div><div class="room-map">' + esc(room.map || room.mapName || "Mapa não informado") + '</div></div><button class="copy-code" data-copy="' + esc(code) + '">Copiar código</button></div><div class="room-meta"><span>' + esc(room.host || room.hostName || "Anfitrião") + '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
+        }).join("");
+      }
+      $("roomsUpdated").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
+    } catch (e) {
+      list.innerHTML = '<div class="empty-state">A lista de salas ainda não está conectada. ' + esc(e.message) + '</div>';
+      $("roomsUpdated").textContent = "A conexão será tentada novamente automaticamente.";
+    }
+  }
+  async function refreshPublic() { await Promise.all([loadPublicStatus(), loadRooms()]); }
+
+  $("refreshRooms")?.addEventListener("click", loadRooms);
+  document.addEventListener("click", async (event) => {
+    const btn = event.target.closest("[data-copy]");
+    if (!btn) return;
+    try { await navigator.clipboard.writeText(btn.dataset.copy); toast("Copiado: " + btn.dataset.copy); }
+    catch { toast("Não foi possível copiar automaticamente."); }
+  });
+  $("menuToggle")?.addEventListener("click", () => {
+    const nav = $("mainNav"); const open = nav.classList.toggle("open");
+    $("menuToggle").setAttribute("aria-expanded", String(open));
+  });
+  document.querySelectorAll("#mainNav a").forEach(a => a.addEventListener("click", () => $("mainNav")?.classList.remove("open")));
+  document.querySelectorAll(".step-tab").forEach(btn => btn.addEventListener("click", () => {
+    document.querySelectorAll(".step-tab").forEach(x => x.classList.toggle("active", x === btn));
+    $("androidSteps").classList.toggle("hidden", btn.dataset.platform !== "android");
+    $("pcSteps").classList.toggle("hidden", btn.dataset.platform !== "pc");
+  }));
+
+  $("ccForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget, data = Object.fromEntries(new FormData(form).entries());
+    data.friendCode = String(data.friendCode || "").trim();
+    if (!fcValid(data.friendCode)) return setFeedback("ccFeedback", "Friend Code inválido. Confira o formato Nome#1234.", true);
+    const button = form.querySelector("button[type=submit]"); button.disabled = true;
+    try {
+      const result = await request("/cc-requests", { method:"POST", body:JSON.stringify(data) });
+      setFeedback("ccFeedback", result.message || "Solicitação enviada para análise.");
+      form.reset();
+    } catch (e) { setFeedback("ccFeedback", e.message, true); }
+    finally { button.disabled = false; }
+  });
+
+  $("profileForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const fc = $("profileCode").value.trim(), box = $("profileResult");
+    if (!fcValid(fc)) { box.classList.remove("hidden"); box.textContent = "Confira o formato do Friend Code."; return; }
+    box.classList.remove("hidden"); box.textContent = "Consultando perfil…";
+    try {
+      const p = await request("/profiles/" + encodeURIComponent(fc));
+      if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
+      const badges = (p.verified ? badge("verified") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
+      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+    } catch (e) { box.textContent = e.message; }
+  });
+
+  function showAdminDashboard(show) {
+    $("adminLoginCard").classList.toggle("hidden", show);
+    $("adminDashboard").classList.toggle("hidden", !show);
+  }
+  function logoutAdmin(clear = true) {
+    if (clear) sessionStorage.removeItem(tokenKey);
+    showAdminDashboard(false);
+    if (clear) toast("Sessão encerrada.");
+  }
+  $("adminLogout")?.addEventListener("click", () => logoutAdmin(true));
+  $("adminLoginForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget, data = Object.fromEntries(new FormData(form).entries());
+    if (String(data.friendCode).trim().toLowerCase() !== OWNER_FC.toLowerCase()) return setFeedback("adminLoginFeedback", "Este Friend Code não tem a identidade de proprietário.", true);
+    const button = form.querySelector("button"); button.disabled = true;
+    try {
+      const result = await request("/admin/login", { method:"POST", body:JSON.stringify(data) });
+      sessionStorage.setItem(tokenKey, result.token);
+      showAdminDashboard(true); setFeedback("adminLoginFeedback", "");
+      await loadAdminTab("overview"); toast("Acesso administrativo autorizado.");
+    } catch (e) { setFeedback("adminLoginFeedback", e.message, true); }
+    finally { button.disabled = false; }
+  });
+  async function adminRequest(path, method = "GET", body = null) {
+    return request(path, { method, ...(body === null ? {} : { body:JSON.stringify(body) }) }, true);
+  }
+  async function loadAdminTab(tab) {
+    document.querySelectorAll(".admin-tab").forEach(b => b.classList.toggle("active", b.dataset.adminTab === tab));
+    document.querySelectorAll(".admin-pane").forEach(p => p.classList.toggle("hidden", p.id !== "admin-" + tab));
+    try {
+      if (tab === "overview") {
+        const d = await adminRequest("/admin/status");
+        $("adminStats").innerHTML = [
+          ["Salas", d.totalGames ?? "—"], ["Jogadores", d.totalPlayers ?? "—"], ["Salas públicas", d.publicGames ?? "—"],
+          ["Partidas em andamento", d.activeGames ?? "—"], ["Tempo ligado", esc(d.uptime ?? "—")], ["Runtime", esc(d.runtime ?? "—")]
+        ].map(([label,value]) => '<div class="admin-stat"><b>' + value + '</b><span>' + label + '</span></div>').join("");
+      }
+      if (tab === "requests") {
+        const data = await adminRequest("/admin/cc-requests");
+        const items = Array.isArray(data) ? data : data.requests || [];
+        $("adminRequests").innerHTML = items.length ? items.map(r => '<div class="admin-row"><div><b>' + esc(r.displayName || r.friendCode) + '</b><p>' + esc(r.friendCode) + ' · ' + esc(r.channelUrl) + '</p><p>' + esc(r.description || "") + '</p><p>Status: ' + esc(r.status) + '</p></div><div class="admin-row-actions">' + (r.status === "pending" ? '<button class="button button-light small" data-request-action="approve" data-id="' + esc(r.id) + '">Aprovar CC</button><button class="button button-outline small" data-request-action="reject" data-id="' + esc(r.id) + '">Recusar</button>' : "") + '</div></div>').join("") : '<div class="empty-state">Nenhuma solicitação de CC.</div>';
+      }
+      if (tab === "profiles") {
+        const data = await adminRequest("/admin/profiles");
+        const items = Array.isArray(data) ? data : data.profiles || [];
+        $("adminProfiles").innerHTML = items.length ? items.map(p => '<div class="admin-row"><div><b>' + esc(p.displayName || p.friendCode) + '</b><p>' + esc(p.friendCode) + ' · ' + (p.verified ? "Verificado" : "Não verificado") + ' · ' + (p.creator ? "CC" : "Sem CC") + '</p></div><span class="status-pill ' + (p.role === "owner" ? "" : "muted") + '">' + esc(p.role || "jogador") + '</span></div>').join("") : '<div class="empty-state">Nenhum perfil cadastrado.</div>';
+      }
+      if (tab === "games") {
+        const data = await adminRequest("/admin/games");
+        const items = Array.isArray(data) ? data : data.games || [];
+        $("adminGames").innerHTML = items.length ? items.map(g => '<div class="admin-row"><div><b>Sala ' + esc(g.code) + '</b><p>' + esc(g.state) + ' · ' + esc(g.playerCount) + '/' + esc(g.maxPlayers) + ' jogadores · Host: ' + esc(g.host) + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-game-public="' + esc(g.code) + '" data-public="' + (!g.isPublic) + '">' + (g.isPublic ? "Tornar privada" : "Tornar pública") + '</button><button class="button button-danger small" data-game-end="' + esc(g.code) + '">Encerrar sala</button></div></div>').join("") : '<div class="empty-state">Nenhuma sala ativa.</div>';
+      }
+    } catch (e) { toast(e.message); }
+  }
+  document.querySelectorAll(".admin-tab").forEach(btn => btn.addEventListener("click", () => loadAdminTab(btn.dataset.adminTab)));
+  $("adminDashboard")?.addEventListener("click", async (event) => {
+    const action = event.target.closest("[data-request-action]");
+    const end = event.target.closest("[data-game-end]");
+    const privacy = event.target.closest("[data-game-public]");
+    try {
+      if (action) {
+        await adminRequest("/admin/cc-requests/" + encodeURIComponent(action.dataset.id) + "/" + action.dataset.requestAction, "POST", {});
+        await loadAdminTab("requests"); toast("Solicitação atualizada.");
+      }
+      if (end) {
+        if (!confirm("Encerrar a sala " + end.dataset.gameEnd + "?")) return;
+        await adminRequest("/admin/game/end", "POST", { gameCode:end.dataset.gameEnd, reason:"Encerrada pelo Admin Panel EoUser-BR" });
+        await loadAdminTab("games"); toast("Comando enviado.");
+      }
+      if (privacy) {
+        await adminRequest("/admin/game/public", "POST", { gameCode:privacy.dataset.gamePublic, isPublic:privacy.dataset.public === "true" });
+        await loadAdminTab("games"); toast("Privacidade atualizada.");
+      }
+    } catch (e) { toast(e.message); }
+  });
+  $("profileAdminForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    try {
+      await adminRequest("/admin/profiles/status", "POST", { friendCode:data.friendCode.trim(), field:data.field, enabled:data.enabled === "true" });
+      await loadAdminTab("profiles"); toast("Status do perfil atualizado.");
+    } catch (e) { toast(e.message); }
+  });
+  $("broadcastForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const message = new FormData(event.currentTarget).get("message");
+    if (!String(message).trim()) return setFeedback("broadcastFeedback", "Digite uma mensagem.", true);
+    try { const r = await adminRequest("/admin/broadcast", "POST", { message }); setFeedback("broadcastFeedback", "Mensagem enviada para " + (r.sent ?? "as") + " salas."); }
+    catch (e) { setFeedback("broadcastFeedback", e.message, true); }
+  });
+  $("restartForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!confirm("Reiniciar o servidor Empostor? Os jogadores serão desconectados.")) return;
+    const message = new FormData(event.currentTarget).get("message");
+    const button = event.currentTarget.querySelector("button"); button.disabled = true;
+    try { await adminRequest("/admin/server/restart", "POST", { message }); setFeedback("restartFeedback", "Reinicialização solicitada. O servidor está reiniciando."); }
+    catch (e) { setFeedback("restartFeedback", e.message, true); }
+    finally { button.disabled = false; }
+  });
+  if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
+  $("year").textContent = new Date().getFullYear();
+  refreshPublic();
+  setInterval(refreshPublic, 20000);
+})();
