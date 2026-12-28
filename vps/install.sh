@@ -13,7 +13,7 @@ DATA_DIR="/var/lib/eouser-br-site-api"
 GROUP="eouserbr-data"
 SECRET_DIR="/etc/eouser-br"
 SECRET_FILE="$SECRET_DIR/ticket.key"
-OWNER_FC="closense#5474"
+OWNER_FC="closesense#5474"
 
 say(){ printf '\n[EoUser-BR] %s\n' "$*"; }
 fail(){ printf '\nERRO: %s\n' "$*" >&2; exit 1; }
@@ -229,7 +229,7 @@ for attempt in $(seq 1 20); do
   sleep 2
 done
 [[ "$healthy" -eq 1 ]] || { journalctl -u "$API_SERVICE" -n 70 --no-pager || true; fail "API não respondeu na porta 22024."; }
-OWNER_PROFILE="$(curl -fsS 'http://127.0.0.1:22024/profiles/closense%235474')" || fail "Não foi possível consultar o perfil do proprietário."
+OWNER_PROFILE="$(curl -fsS 'http://127.0.0.1:22024/profiles/closesense%235474')" || fail "Não foi possível consultar o perfil do proprietário."
 printf '%s' "$OWNER_PROFILE" | python3 -c 'import json,sys; p=json.load(sys.stdin); ok=p.get("registered") and p.get("verified") and p.get("creator") and p.get("role")=="owner"; print("Perfil do proprietário:", "VERIFICADO" if ok else "FALHA"); sys.exit(0 if ok else 1)' || fail "O perfil do proprietário não retornou os status esperados."
 
 say "Instalação concluída."
