@@ -73,6 +73,22 @@ else
   say "Já existe uma senha personalizada. Ela será mantida."
 fi
 
+say "Configurando o caminho do plugin no Empostor..."
+python3 - "$CONFIG" <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    cfg = json.load(f)
+plugin = cfg.setdefault("PluginLoader", {})
+paths = plugin.setdefault("Paths", [])
+plugin_path = "/opt/eouser-br/plugins"
+if plugin_path not in paths:
+    paths.append(plugin_path)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, ensure_ascii=False, indent=2)
+    f.write("\\n")
+PY
+
 say "Instalando o .NET 8 SDK se necessário..."
 mkdir -p "$DOTNET_DIR"
 if [[ ! -x "$DOTNET_DIR/dotnet" ]] || ! "$DOTNET_DIR/dotnet" --list-sdks 2>/dev/null | grep -q '^8\.'; then
