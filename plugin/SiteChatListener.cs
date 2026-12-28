@@ -16,24 +16,19 @@ public sealed class SiteChatListener : IEventListener
     public SiteChatListener(ILogger<SiteChatListener> logger)
     {
         _logger = logger;
-        _logger.LogInformation("[EoUser-BR] Listener de chat /site registrado.");
+        _logger.LogInformation("[EoUser-BR] Listener de chat /help e /site registrado.");
     }
 
     [EventListener]
     public async ValueTask OnPlayerChat(IPlayerChatEvent e)
     {
         var message = e.Message.Trim();
-        // O Empostor já executa #site por meio de ICommand. Este listener trata
-        // os aliases com barra solicitados pela comunidade sem executar #site duas vezes.
         if (string.Equals(message, "/help", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(message, "/ajuda", StringComparison.OrdinalIgnoreCase))
         {
             e.IsCancelled = true;
             await e.PlayerControl.SendChatToPlayerAsync(
-                "EoUser-BR | Comandos: /help (esta ajuda) e /site (portal privado).",
-                e.PlayerControl);
-            await e.PlayerControl.SendChatToPlayerAsync(
-                "Empostor: #help, #ping, #players, #setcolor 0-17 e #site.",
+                "EoUser-BR | Comandos: /help, /ajuda e /site.",
                 e.PlayerControl);
             return;
         }
@@ -91,4 +86,10 @@ public sealed class SiteChatListener : IEventListener
     }
 
     private sealed record TicketRequest(string Token, string FriendCode, long ExpiresAt, string Signature);
+}
+
+internal static class SiteIdentity
+{
+    public const string OwnerFriendCode = "closesense#5474";
+    public const string Website = "https://eouserman.github.io/EoUser-BR/";
 }
