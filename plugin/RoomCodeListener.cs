@@ -46,5 +46,10 @@ public sealed class RoomCodeListener : IEventListener
         }
     }
 
-    private sealed record RoomCodeEntry(string FriendCode, string RoomCode);
+    private sealed class RoomCodeEntry
+    {
+        public RoomCodeEntry() { }
+        public string FriendCode { get; set; } = "";
+        public string RoomCode { get; set; } = "";
+    }
 }
