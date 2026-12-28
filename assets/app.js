@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const API = "https://eouser-br.duckdns.org:20991/siteapi";
-  const OWNER_FC = "closense#5474";
+  const OWNER_FC = "closesense#5474";
   const $ = (id) => document.getElementById(id);
   let toastTimer = 0;
   const tokenKey = "eouserbr_admin_token";
