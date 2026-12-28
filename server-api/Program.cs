@@ -260,11 +260,11 @@ app.MapPost("/admin/logout", (HttpContext context) =>
     return Results.Ok(new { ok = true });
 });
 
-app.MapGet("/admin/status", (HttpContext context) => Forward(context, "api/admin/status", HttpMethod.Get));
-app.MapGet("/admin/games", (HttpContext context) => Forward(context, "api/admin/games", HttpMethod.Get));
-app.MapGet("/admin/clients", (HttpContext context) => Forward(context, "api/admin/clients", HttpMethod.Get));
-app.MapGet("/admin/bans", (HttpContext context) => Forward(context, "api/admin/bans", HttpMethod.Get));
-app.MapGet("/admin/reports", (HttpContext context) => Forward(context, "api/admin/reports", HttpMethod.Get));
+app.MapGet("/admin/status", (Func<HttpContext, Task<IResult>>)(context => Forward(context, "api/admin/status", HttpMethod.Get)));
+app.MapGet("/admin/games", (Func<HttpContext, Task<IResult>>)(context => Forward(context, "api/admin/games", HttpMethod.Get)));
+app.MapGet("/admin/clients", (Func<HttpContext, Task<IResult>>)(context => Forward(context, "api/admin/clients", HttpMethod.Get)));
+app.MapGet("/admin/bans", (Func<HttpContext, Task<IResult>>)(context => Forward(context, "api/admin/bans", HttpMethod.Get)));
+app.MapGet("/admin/reports", (Func<HttpContext, Task<IResult>>)(context => Forward(context, "api/admin/reports", HttpMethod.Get)));
 app.MapGet("/admin/cc-requests", async (HttpContext context) =>
     GetSession(context) is null ? Results.Unauthorized() : Results.Ok(await store.GetCcRequestsAsync()));
 app.MapGet("/admin/profiles", async (HttpContext context) =>
