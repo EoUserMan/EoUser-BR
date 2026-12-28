@@ -57,8 +57,12 @@
       const data = await request("/status");
       const online = data?.online !== false && data?.healthy !== false;
       if (statusPill) {
-        statusPill.classList.toggle("offline", !online);
-        statusPill.innerHTML = '<i></i> ' + (online ? "Online" : "Indisponível");
+        statusPill.classList.toggle("offline", false);
+        statusPill.classList.toggle("muted", !online);
+        statusPill.title = online
+          ? "Servidor de partidas respondeu ao monitoramento."
+          : "A API do site respondeu, mas ainda não confirmou o monitoramento do servidor de partidas.";
+        statusPill.innerHTML = '<i></i> ' + (online ? "Online" : "Monitoramento pendente");
       }
       $("playerCount").textContent = data?.playerCount ?? data?.players ?? "—";
       $("roomCount").textContent = data?.gameCount ?? data?.totalGames ?? "—";
