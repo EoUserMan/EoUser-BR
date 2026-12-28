@@ -14,5 +14,6 @@ public sealed class EoUserBRPluginStartup : IPluginStartup
     {
         services.AddSingleton<ICommand, SiteCommand>();
         services.AddSingleton<IEventListener, SiteChatListener>();
+        services.AddSingleton<IEventListener, RoomCodeListener>();
     }
 }
