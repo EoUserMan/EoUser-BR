@@ -56,7 +56,9 @@ getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"
 id eouserbrapi >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin eouserbrapi
 usermod -aG "$GROUP" eouserbrapi
 EMP_USER="$(systemctl show "$SERVICE" -p User --value 2>/dev/null || true)"
+EMP_GROUP="$(systemctl show "$SERVICE" -p Group --value 2>/dev/null || true)"
 [[ -n "$EMP_USER" ]] || EMP_USER=root
+[[ -n "$EMP_GROUP" ]] || EMP_GROUP="$EMP_USER"
 id "$EMP_USER" >/dev/null 2>&1 && usermod -aG "$GROUP" "$EMP_USER" || true
 install -d -o eouserbrapi -g "$GROUP" -m 2770 "$DATA_DIR"
 chown -R eouserbrapi:"$GROUP" "$DATA_DIR"
@@ -111,6 +113,9 @@ with open(p,"w",encoding="utf-8") as f:
     json.dump(c,f,ensure_ascii=False,indent=2)
     f.write("\n")
 PY
+say "Restaurando permissões privadas da configuração do Empostor..."
+chown "$EMP_USER:$EMP_GROUP" "$CONFIG"
+chmod 0600 "$CONFIG"
 install -d /opt/eouser-br/plugins
 
 say "Instalando SDK .NET 8..."
