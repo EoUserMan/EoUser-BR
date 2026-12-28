@@ -330,6 +330,8 @@
     }
     document.querySelectorAll("main > section").forEach(section =>
       section.classList.toggle("hidden", section.id !== id));
+    document.querySelectorAll("#mainNav a").forEach(link =>
+      link.classList.toggle("active", link.getAttribute("href") === "#" + id));
   }
 
   function activateFromHash() {
