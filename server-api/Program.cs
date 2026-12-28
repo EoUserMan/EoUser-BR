@@ -214,9 +214,16 @@ app.MapPost("/admin/server/restart", async (HttpContext context, RestartInput in
     if (!string.IsNullOrWhiteSpace(input.Message))
     {
         if (input.Message.Length > 400) return Results.BadRequest(new { error = "A mensagem pode ter no máximo 400 caracteres." });
-        var announcement = await Forward(context, "api/admin/broadcast", HttpMethod.Post, new { message = input.Message });
-        if (announcement is not IStatusCodeHttpResult status || status.StatusCode is < 200 or >= 300)
-            return announcement;
+        using var announceRequest = new HttpRequestMessage(HttpMethod.Post, "api/admin/broadcast")
+        {
+            Content = JsonContent.Create(new { message = input.Message }, options: jsonOptions)
+        };
+        using var announceResponse = await session.Client.SendAsync(announceRequest);
+        if (!announceResponse.IsSuccessStatusCode)
+        {
+            var errorBody = await announceResponse.Content.ReadAsStringAsync();
+            return Results.Content(errorBody, "application/json", Encoding.UTF8, (int)announceResponse.StatusCode);
+        }
         await Task.Delay(1800);
     }
 
