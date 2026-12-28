@@ -86,7 +86,7 @@ if plugin_path not in paths:
     paths.append(plugin_path)
 with open(path, "w", encoding="utf-8") as f:
     json.dump(cfg, f, ensure_ascii=False, indent=2)
-    f.write("\\n")
+    f.write("\n")
 PY
 
 say "Instalando o .NET 8 SDK se necessário..."
