@@ -130,6 +130,7 @@ app.MapGet("/rooms", async () =>
             foreach (var node in games)
             {
                 if (node is not JsonObject game) continue;
+                if (game["isPublic"]?.GetValue<bool>() != true) continue;
                 var names = new List<string>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
