@@ -13,15 +13,24 @@ public sealed class SiteChatListener : IEventListener
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
     private readonly ILogger<SiteChatListener> _logger;
 
-    public SiteChatListener(ILogger<SiteChatListener> logger) => _logger = logger;
+    public SiteChatListener(ILogger<SiteChatListener> logger)
+    {
+        _logger = logger;
+        _logger.LogInformation("[EoUser-BR] Listener de chat /site registrado.");
+    }
 
     [EventListener]
     public async ValueTask OnPlayerChat(IPlayerChatEvent e)
     {
         var message = e.Message.Trim();
-        if (!string.Equals(message, "/site", StringComparison.OrdinalIgnoreCase))
+        // /site é o comando público solicitado. #site permanece aceito como compatibilidade
+        // com o prefixo nativo de comandos do Empostor.
+        if (!string.Equals(message, "/site", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(message, "#site", StringComparison.OrdinalIgnoreCase))
             return;
 
+        _logger.LogInformation("[EoUser-BR] Comando {Command} recebido de {FriendCode}.",
+            message, e.ClientPlayer.Client.FriendCode ?? "sem-friendcode");
         e.IsCancelled = true;
         var friendCode = e.ClientPlayer.Client.FriendCode?.Trim();
         if (string.IsNullOrWhiteSpace(friendCode) || !friendCode.Contains('#'))
