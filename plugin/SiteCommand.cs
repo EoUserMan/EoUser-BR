@@ -1,17 +1,77 @@
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using Empostor.Api.Commands;
+using Empostor.Api.Innersloth;
+using Microsoft.Extensions.Logging;
 
 namespace EoUserBRPlugin;
 
 public sealed class SiteCommand : ICommand
 {
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private readonly ILogger<SiteCommand> _logger;
+
+    public SiteCommand(ILogger<SiteCommand> logger) => _logger = logger;
+
     public string Name => "site";
-    public string Description => "Mostra seu Friend Code e o endereço do site EoUser-BR.";
-    public string Usage => "#site";
+    public string Description => "Abre o portal privado EoUser-BR.";
+    public string Usage => "site";
 
     public async ValueTask<bool> ExecuteAsync(CommandContext ctx)
     {
-        var message = SiteIdentity.BuildReply(ctx.Sender.Client.FriendCode);
-        await ctx.PlayerControl.SendChatToPlayerAsync(message, ctx.PlayerControl);
+        var friendCode = ctx.Sender.Client.FriendCode?.Trim();
+        if (string.IsNullOrWhiteSpace(friendCode) || !friendCode.Contains('#'))
+        {
+            await ctx.PlayerControl.SendChatToPlayerAsync("EoUser-BR: não foi possível identificar seu Friend Code nesta conexão.", ctx.PlayerControl);
+            return true;
+        }
+
+        try
+        {
+            const string keyPath = "/etc/eouser-br/ticket.key";
+            if (!File.Exists(keyPath))
+                throw new FileNotFoundException("Ticket key is not installed.", keyPath);
+
+            var secret = (await File.ReadAllTextAsync(keyPath)).Trim();
+            if (secret.Length < 32)
+                throw new InvalidOperationException("Ticket key is invalid.");
+
+            var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var expiresAt = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds();
+            var signedText = $"{token}\n{friendCode.ToLowerInvariant()}\n{expiresAt}";
+            var signature = Convert.ToHexString(HMACSHA256.HashData(
+                Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(signedText))).ToLowerInvariant();
+
+            using var response = await Http.PostAsJsonAsync(
+                "http://127.0.0.1:22024/internal/tickets",
+                new TicketRequest(token, friendCode, expiresAt, signature));
+
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Ticket API returned {(int)response.StatusCode}.");
+
+            var link = $"{SiteIdentity.Website}?t={token}";
+            await ctx.Sender.Client.DisconnectAsync(
+                DisconnectReason.Custom,
+                $"Para não mostrar o link no chat público, você foi desconectado. Abra: {link}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[EoUser-BR] Could not create private site ticket for {FriendCode}", friendCode);
+            await ctx.PlayerControl.SendChatToPlayerAsync(
+                "EoUser-BR: não foi possível abrir o portal agora. Tente novamente em instantes.",
+                ctx.PlayerControl);
+        }
+
         return true;
     }
+
+    private sealed record TicketRequest(string Token, string FriendCode, long ExpiresAt, string Signature);
+}
+
+internal static class SiteIdentity
+{
+    public const string OwnerFriendCode = "closense#5474";
+    public const string Website = "https://eouserman.github.io/EoUser-BR/";
 }
