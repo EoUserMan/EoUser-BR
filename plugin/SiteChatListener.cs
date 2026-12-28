@@ -23,10 +23,22 @@ public sealed class SiteChatListener : IEventListener
     public async ValueTask OnPlayerChat(IPlayerChatEvent e)
     {
         var message = e.Message.Trim();
-        // /site é o comando público solicitado. #site permanece aceito como compatibilidade
-        // com o prefixo nativo de comandos do Empostor.
-        if (!string.Equals(message, "/site", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(message, "#site", StringComparison.OrdinalIgnoreCase))
+        // O Empostor já executa #site por meio de ICommand. Este listener trata
+        // os aliases com barra solicitados pela comunidade sem executar #site duas vezes.
+        if (string.Equals(message, "/help", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(message, "/ajuda", StringComparison.OrdinalIgnoreCase))
+        {
+            e.IsCancelled = true;
+            await e.PlayerControl.SendChatToPlayerAsync(
+                "EoUser-BR | Comandos: /help (esta ajuda) e /site (portal privado).",
+                e.PlayerControl);
+            await e.PlayerControl.SendChatToPlayerAsync(
+                "Empostor: #help, #ping, #players, #setcolor 0-17 e #site.",
+                e.PlayerControl);
+            return;
+        }
+
+        if (!string.Equals(message, "/site", StringComparison.OrdinalIgnoreCase))
             return;
 
         _logger.LogInformation("[EoUser-BR] Comando {Command} recebido de {FriendCode}.",
