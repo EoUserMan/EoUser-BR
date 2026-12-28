@@ -5,7 +5,14 @@
   const $ = (id) => document.getElementById(id);
   let toastTimer = 0;
   const tokenKey = "eouserbr_admin_token";
+  const identityKey = "eouserbr_site_identity";
+  const identityInfoKey = "eouserbr_site_identity_info";
   const getToken = () => sessionStorage.getItem(tokenKey) || "";
+  const getIdentityToken = () => sessionStorage.getItem(identityKey) || "";
+  const getIdentityInfo = () => {
+    try { return JSON.parse(sessionStorage.getItem(identityInfoKey) || "null"); }
+    catch { return null; }
+  };
   const setFeedback = (id, message, error = false) => {
     const el = $(id); if (!el) return;
     el.textContent = message; el.classList.toggle("error", error);
@@ -74,7 +81,11 @@
           const code = room.code || room.gameCode || "??????";
           const players = room.playerCount ?? room.players?.length ?? 0;
           const max = room.maxPlayers ?? room.maxPlayerCount ?? "—";
-          return '<article class="room-card"><div class="room-card-top"><div><div class="room-code">' + esc(code) + '</div><div class="room-map">' + esc(room.map || room.mapName || "Mapa não informado") + '</div></div><button class="copy-code" data-copy="' + esc(code) + '">Copiar código</button></div><div class="room-meta"><span>' + esc(room.host || room.hostName || "Anfitrião") + '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
+          const verified = Array.isArray(room.verifiedPlayers) ? room.verifiedPlayers : [];
+          const cc = verified.length
+            ? '<div class="room-cc-tags">' + verified.map(name => '<span class="room-cc-tag">[CC] ' + esc(name) + '</span>').join('') + '</div>'
+            : '';
+          return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '"><div class="room-card-top"><div><div class="room-code">' + esc(code) + '</div><div class="room-map">' + esc(room.map || room.mapName || "Mapa não informado") + '</div></div><button class="copy-code" data-copy="' + esc(code) + '">Copiar código</button></div>' + cc + '<div class="room-meta"><span>' + esc(room.host || room.hostName || "Anfitrião") + '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
         }).join("");
       }
       $("roomsUpdated").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
@@ -142,8 +153,12 @@
   $("adminLogout")?.addEventListener("click", () => logoutAdmin(true));
   $("adminLoginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const form = event.currentTarget, data = Object.fromEntries(new FormData(form).entries());
-    if (String(data.friendCode).trim().toLowerCase() !== OWNER_FC.toLowerCase()) return setFeedback("adminLoginFeedback", "Este Friend Code não tem a identidade de proprietário.", true);
+    const form = event.currentTarget;
+    const data = {
+      identityToken: getIdentityToken(),
+      password: String(new FormData(form).get("password") || "")
+    };
+    if (!data.identityToken) return setFeedback("adminLoginFeedback", "Entre pelo link privado gerado pelo comando #site.", true);
     const button = form.querySelector("button"); button.disabled = true;
     try {
       const result = await request("/admin/login", { method:"POST", body:JSON.stringify(data) });
@@ -197,6 +212,13 @@
           return '<div class="admin-row"><div><b>' + esc(value) + '</b><p>' + esc(b.reason || "Sem motivo informado") + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-unban="' + esc(value) + '">Remover ban</button></div></div>';
         }).join("") : '<div class="empty-state">Nenhum banimento listado.</div>';
       }
+      if (tab === "codes") {
+        const data = await adminRequest("/admin/room-codes");
+        const items = Array.isArray(data) ? data : data.mappings || [];
+        $("roomCodesList").innerHTML = items.length ? items.map(item =>
+          '<div class="admin-row"><div><b>' + esc(item.roomCode) + '</b><p>' + esc(item.friendCode) + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-roomcode-delete="' + esc(item.friendCode) + '">Remover</button></div></div>'
+        ).join("") : '<div class="empty-state">Nenhum código personalizado configurado.</div>';
+      }
     } catch (e) { toast(e.message); }
   }
   document.querySelectorAll(".admin-tab").forEach(btn => btn.addEventListener("click", () => loadAdminTab(btn.dataset.adminTab)));
@@ -206,6 +228,7 @@
     const privacy = event.target.closest("[data-game-public]");
     const kick = event.target.closest("[data-client-kick]");
     const unban = event.target.closest("[data-unban]");
+    const roomCodeDelete = event.target.closest("[data-roomcode-delete]");
     try {
       if (kick) {
         if (!confirm("Expulsar o jogador Client ID " + kick.dataset.clientKick + "?")) return;
@@ -216,6 +239,11 @@
         if (!confirm("Remover o banimento de " + unban.dataset.unban + "?")) return;
         await adminRequest("/admin/unban/fc", "POST", { value:unban.dataset.unban });
         await loadAdminTab("games"); toast("Solicitação de remoção enviada.");
+      }
+      if (roomCodeDelete) {
+        if (!confirm("Remover o código personalizado de " + roomCodeDelete.dataset.roomcodeDelete + "?")) return;
+        await adminRequest("/admin/room-codes/delete", "POST", { friendCode:roomCodeDelete.dataset.roomcodeDelete });
+        await loadAdminTab("codes"); toast("Código personalizado removido.");
       }
       if (action) {
         await adminRequest("/admin/cc-requests/" + encodeURIComponent(action.dataset.id) + "/" + action.dataset.requestAction, "POST", {});
@@ -238,6 +266,19 @@
     try {
       await adminRequest("/admin/profiles/status", "POST", { friendCode:data.friendCode.trim(), field:data.field, enabled:data.enabled === "true" });
       await loadAdminTab("profiles"); toast("Status do perfil atualizado.");
+    } catch (e) { toast(e.message); }
+  });
+  $("roomCodeForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    data.friendCode = String(data.friendCode || "").trim();
+    data.roomCode = String(data.roomCode || "").trim().toUpperCase();
+    if (!fcValid(data.friendCode)) return toast("Friend Code inválido.");
+    if (!/^(?:[A-Z]{4}|[A-Z]{6})$/.test(data.roomCode)) return toast("Use um código de 4 ou 6 letras.");
+    try {
+      await adminRequest("/admin/room-codes", "POST", data);
+      event.currentTarget.reset(); await loadAdminTab("codes");
+      toast("Código personalizado salvo.");
     } catch (e) { toast(e.message); }
   });
   $("banForm")?.addEventListener("submit", async (event) => {
@@ -276,8 +317,76 @@
     catch (e) { setFeedback("restartFeedback", e.message, true); }
     finally { button.disabled = false; }
   });
-  if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
+  function ownerIdentity() {
+    const info = getIdentityInfo();
+    return !!(info && info.owner && getIdentityToken());
+  }
+
+  function activateTab(tab) {
+    const id = tab || "inicio";
+    if (id === "admin" && !ownerIdentity()) {
+      document.querySelectorAll("main > section").forEach(section => section.classList.toggle("hidden", section.id !== "inicio"));
+      return;
+    }
+    document.querySelectorAll("main > section").forEach(section =>
+      section.classList.toggle("hidden", section.id !== id));
+  }
+
+  function activateFromHash() {
+    const requested = (window.location.hash || "#inicio").slice(1);
+    activateTab(requested);
+  }
+  window.addEventListener("hashchange", activateFromHash);
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = link.getAttribute("href").slice(1);
+    if (!$(id)) return;
+    if (id === "admin" && !ownerIdentity()) return;
+    event.preventDefault();
+    history.replaceState(null, "", "#" + id);
+    activateTab(id);
+    $("mainNav")?.classList.remove("open");
+  });
+
+  async function exchangeSiteTicket() {
+    const url = new URL(window.location.href);
+    const ticket = url.searchParams.get("t");
+    if (ticket) {
+      try {
+        const identity = await request("/tickets/exchange", {
+          method:"POST", body:JSON.stringify({ ticket })
+        });
+        sessionStorage.setItem(identityKey, identity.identityToken);
+        sessionStorage.setItem(identityInfoKey, JSON.stringify(identity));
+        url.searchParams.delete("t");
+        history.replaceState(null, "", url.pathname + url.hash);
+        if (identity.owner) {
+          $("admin").classList.remove("hidden");
+          history.replaceState(null, "", "#admin");
+          activateTab("admin");
+          toast("Identidade do proprietário confirmada. Digite sua senha.");
+        } else {
+          toast("Perfil conectado: " + (identity.displayName || identity.friendCode));
+        }
+      } catch (e) {
+        url.searchParams.delete("t");
+        history.replaceState(null, "", url.pathname + url.hash);
+        toast(e.message);
+      }
+    } else {
+      const info = getIdentityInfo();
+      if (info && info.owner && getIdentityToken()) {
+        $("admin").classList.remove("hidden");
+        if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
+      }
+    }
+    activateFromHash();
+  }
+
+  if (getToken() && ownerIdentity()) { showAdminDashboard(true); loadAdminTab("overview"); }
   $("year").textContent = new Date().getFullYear();
   refreshPublic();
   setInterval(refreshPublic, 20000);
+  exchangeSiteTicket();
 })();
