@@ -11,7 +11,21 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Validate VPS installer
+        run: bash -n vps/install.sh
+      - name: Build site API
+        run: dotnet build server-api/EoUserBR.SiteApi.csproj --configuration Release
+      - name: Build Empostor 2.0.2 plugin
+        run: dotnet build plugin/EoUserBRPlugin.csproj --configuration Release
   deploy:
+    needs: validate
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -21,10 +35,6 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Validate backend and installer
-        run: |
-          python3 -m py_compile backend/eouser_api.py
-          bash -n deploy/install.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
