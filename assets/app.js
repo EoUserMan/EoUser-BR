@@ -43,7 +43,7 @@
     const allowed = ["white","black","red","blue","green","yellow","purple","pink","cyan","orange","rainbow"];
     const safeColor = allowed.includes(String(color).toLowerCase()) ? String(color).toLowerCase() : "blue";
     const checkColor = safeColor === "white" ? "#111318" : "#ffffff";
-    return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8" style="stroke:' + checkColor + '"/></svg></span>';
+    return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="eouser-rainbow" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff3b30"/><stop offset="20%" stop-color="#ff9500"/><stop offset="40%" stop-color="#ffd60a"/><stop offset="60%" stop-color="#30d158"/><stop offset="80%" stop-color="#0a84ff"/><stop offset="100%" stop-color="#bf5af2"/></linearGradient></defs><circle cx="12" cy="12" r="11"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8" style="stroke:' + checkColor + '"/></svg></span>';
   };
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   const fmtUptime = (v) => {
