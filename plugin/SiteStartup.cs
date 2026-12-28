@@ -16,5 +16,7 @@ public sealed class SiteStartup : IPluginStartup
         services.AddSingleton<ICommand>(sp => sp.GetRequiredService<SiteCommand>());
         services.AddSingleton<RoomCodeListener>();
         services.AddSingleton<IEventListener>(sp => sp.GetRequiredService<RoomCodeListener>());
+        services.AddSingleton<SiteChatListener>();
+        services.AddSingleton<IEventListener>(sp => sp.GetRequiredService<SiteChatListener>());
     }
 }
