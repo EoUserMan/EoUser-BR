@@ -206,7 +206,10 @@
           return '<div class="admin-row"><div><b>' + esc(name) + '</b><p>Client ID: ' + esc(id ?? "—") + ' · ' + esc(fc) + ' · Sala: ' + esc(game) + '</p></div><div class="admin-row-actions">' + (id != null ? '<button class="button button-danger small" data-client-kick="' + esc(id) + '">Expulsar</button>' : '') + '</div></div>';
         }).join("") : '<div class="empty-state">Nenhum jogador conectado ou a API não retornou clientes.</div>';
         const banData = await adminRequest("/admin/bans");
-        const bans = Array.isArray(banData) ? banData : (banData.bans || banData.items || []);
+        const bans = Array.isArray(banData) ? banData : [
+          ...(Array.isArray(banData.ips) ? banData.ips.map(b => ({ ...b, value:b.ip || b.value || "IP" })) : []),
+          ...(Array.isArray(banData.friendCodes) ? banData.friendCodes.map(b => ({ ...b, value:b.friendCode || b.value || b })) : [])
+        ];
         $("adminBans").innerHTML = bans.length ? bans.map(b => {
           const value = b.value || b.friendCode || b.ip || b.target || "Banimento";
           return '<div class="admin-row"><div><b>' + esc(value) + '</b><p>' + esc(b.reason || "Sem motivo informado") + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-unban="' + esc(value) + '">Remover ban</button></div></div>';
