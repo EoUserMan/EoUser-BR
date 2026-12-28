@@ -52,7 +52,7 @@ app.MapPost("/internal/tickets", (TicketInput input) =>
         input.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds())
         return Results.Unauthorized();
 
-    var canonical = $"{input.Token}\\n{input.FriendCode.Trim().ToLowerInvariant()}\\n{input.ExpiresAt}";
+    var canonical = $"{input.Token}\n{input.FriendCode.Trim().ToLowerInvariant()}\n{input.ExpiresAt}";
     var expected = Convert.ToHexString(HMACSHA256.HashData(
         Encoding.UTF8.GetBytes(ticketSecret), Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
     if (!FixedEquals(expected, (input.Signature ?? "").ToLowerInvariant()))
@@ -68,7 +68,7 @@ app.MapPost("/tickets/exchange", async (TicketExchangeInput input) =>
     if (string.IsNullOrWhiteSpace(input.Ticket) ||
         !issuedTickets.TryRemove(input.Ticket, out var pending) ||
         pending.ExpiresAt <= DateTimeOffset.UtcNow)
-        return Results.Unauthorized(new { error = "Link expirado ou já utilizado. Digite #site novamente no jogo." });
+        return Results.Json(new { error = "Link expirado ou já utilizado. Digite #site novamente no jogo." }, statusCode: 401);
 
     var identityToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         .TrimEnd('=').Replace('+', '-').Replace('/', '_');
