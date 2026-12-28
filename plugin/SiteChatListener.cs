@@ -19,8 +19,7 @@ public sealed class SiteChatListener : IEventListener
     public async ValueTask OnPlayerChat(IPlayerChatEvent e)
     {
         var message = e.Message.Trim();
-        if (!string.Equals(message, "/site", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(message, "#site", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(message, "/site", StringComparison.OrdinalIgnoreCase))
             return;
 
         e.IsCancelled = true;
