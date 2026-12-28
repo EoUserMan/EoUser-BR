@@ -82,10 +82,11 @@ app.MapPost("/tickets/exchange", async (TicketExchangeInput input) =>
         identityToken,
         friendCode = pending.FriendCode,
         owner = isOwner,
-        registered = profile is not null,
-        displayName = profile?.DisplayName ?? pending.FriendCode.Split('#')[0],
-        verified = profile?.Verified ?? false,
-        creator = profile?.Creator ?? false
+        registered = isOwner || profile is not null,
+        displayName = isOwner ? (string.IsNullOrWhiteSpace(profile?.DisplayName) ? "EoUser" : profile.DisplayName) : (profile?.DisplayName ?? pending.FriendCode.Split('#')[0]),
+        verified = isOwner || profile?.Verified == true,
+        creator = isOwner || profile?.Creator == true,
+        role = isOwner ? "owner" : (profile?.Role ?? "player")
     });
 });
 
@@ -184,10 +185,17 @@ app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
     if (string.IsNullOrWhiteSpace(friendCode) || friendCode.Length > 40)
         return Results.BadRequest(new { error = "Friend Code inválido." });
 
+    var isOwner = string.Equals(friendCode.Trim(), ownerFriendCode, StringComparison.OrdinalIgnoreCase);
     var profile = await store.FindProfileAsync(friendCode);
-    return Results.Ok(profile is null
-        ? new { registered = false, friendCode, displayName = "", verified = false, creator = false, role = "player" }
-        : new { registered = true, friendCode = profile.FriendCode, displayName = profile.DisplayName, verified = profile.Verified, creator = profile.Creator, role = profile.Role });
+    return Results.Ok(new
+    {
+        registered = isOwner || profile is not null,
+        friendCode = profile?.FriendCode ?? friendCode,
+        displayName = isOwner ? (string.IsNullOrWhiteSpace(profile?.DisplayName) ? "EoUser" : profile.DisplayName) : (profile?.DisplayName ?? ""),
+        verified = isOwner || profile?.Verified == true,
+        creator = isOwner || profile?.Creator == true,
+        role = isOwner ? "owner" : (profile?.Role ?? "player")
+    });
 });
 
 app.MapPost("/cc-requests", async (CcRequestInput input) =>
@@ -214,10 +222,12 @@ app.MapPost("/admin/login", async (AdminLoginInput input) =>
     if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length > 256)
         return Results.Unauthorized();
 
+    // Empostor marks its admin session cookie as Secure. Because this API reaches
+    // Empostor over loopback HTTP, CookieContainer withholds that cookie.
+    // Capture Set-Cookie and explicitly forward the opaque session cookie.
     var handler = new HttpClientHandler
     {
-        CookieContainer = new CookieContainer(),
-        UseCookies = true,
+        UseCookies = false,
         AllowAutoRedirect = false
     };
     var client = new HttpClient(handler) { BaseAddress = new Uri(empostorBaseUrl), Timeout = TimeSpan.FromSeconds(10) };
@@ -229,14 +239,20 @@ app.MapPost("/admin/login", async (AdminLoginInput input) =>
             new KeyValuePair<string, string>("password", input.Password)
         });
         using var response = await client.PostAsync("admin/login", form);
-        var hasAdminCookie = handler.CookieContainer.GetCookies(new Uri(empostorBaseUrl))
-            .Cast<Cookie>().Any(c => c.Name == "empostor_admin");
-        if (!hasAdminCookie)
+        var setCookies = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values
+            : Array.Empty<string>();
+        var adminCookie = setCookies
+            .Select(value => value.Split(';', 2)[0].Trim())
+            .FirstOrDefault(value => value.StartsWith("empostor_admin=", StringComparison.Ordinal));
+
+        if (string.IsNullOrWhiteSpace(adminCookie) || adminCookie.EndsWith("=", StringComparison.Ordinal))
         {
             client.Dispose();
             return Results.Unauthorized();
         }
 
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", adminCookie);
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
         sessions[token] = new AdminSession(client, DateTimeOffset.UtcNow.AddHours(8));
