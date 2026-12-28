@@ -72,6 +72,6 @@ public sealed class SiteCommand : ICommand
 
 internal static class SiteIdentity
 {
-    public const string OwnerFriendCode = "closense#5474";
+    public const string OwnerFriendCode = "closesense#5474";
     public const string Website = "https://eouserman.github.io/EoUser-BR/";
 }
