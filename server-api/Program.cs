@@ -264,7 +264,7 @@ AdminSession? GetSession(HttpContext context)
 
 string? GetBearer(HttpContext context)
 {
-    var header = context.Request.Headers.Authorization.ToString();
+    var header = context.Request.Headers["Authorization"].ToString();
     return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : null;
 }
 
