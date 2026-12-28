@@ -490,12 +490,14 @@ internal static class JsonRead
 
 internal sealed class RoomCodeMapping
 {
+    public RoomCodeMapping() { }
     public string FriendCode { get; set; } = "";
     public string RoomCode { get; set; } = "";
 }
 
 internal sealed class SiteProfile
 {
+    public SiteProfile() { }
     public string FriendCode { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public bool Verified { get; set; }
@@ -506,6 +508,7 @@ internal sealed class SiteProfile
 
 internal sealed class CcRequest
 {
+    public CcRequest() { }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string FriendCode { get; set; } = "";
     public string DisplayName { get; set; } = "";
