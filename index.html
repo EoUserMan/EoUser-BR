@@ -145,9 +145,15 @@
           <form id="profileAdminForm" class="inline-admin-form"><input name="friendCode" placeholder="Friend Code" required><select name="field"><option value="verified">Verificado</option><option value="creator">Criador de conteúdo (CC)</option></select><select name="enabled"><option value="true">Ativar</option><option value="false">Remover</option></select><button class="button button-light" type="submit">Aplicar</button></form>
           <div id="adminProfiles" class="admin-list"></div>
         </div>
-        <div class="admin-pane hidden" id="admin-games"><div id="adminGames" class="admin-list"></div></div>
+        <div class="admin-pane hidden" id="admin-games">
+          <h3>Salas ativas</h3><div id="adminGames" class="admin-list"></div>
+          <h3>Jogadores conectados</h3><div id="adminClients" class="admin-list"></div>
+          <h3>Banimentos ativos</h3><div id="adminBans" class="admin-list"></div>
+          <form id="banForm" class="inline-admin-form"><input name="friendCode" placeholder="Friend Code para banir" maxlength="40" required><input name="reason" placeholder="Motivo (opcional)" maxlength="200"><input name="duration" placeholder="Duração (opcional)" maxlength="40"><button class="button button-danger" type="submit">Banir Friend Code</button></form>
+        </div>
         <div class="admin-pane hidden" id="admin-server">
           <form id="broadcastForm" class="form-card compact"><label>Mensagem para todas as salas<textarea name="message" rows="2" maxlength="400" placeholder="Mensagem personalizada antes da reinicialização"></textarea></label><button class="button button-outline full" type="submit">Enviar mensagem</button><p class="form-feedback" id="broadcastFeedback"></p></form>
+          <form id="gameMessageForm" class="form-card compact"><label>Código da sala<input name="gameCode" placeholder="ABCDEF" maxlength="12" required></label><label>Mensagem para essa sala<textarea name="message" rows="2" maxlength="400" required></textarea></label><button class="button button-outline full" type="submit">Enviar mensagem à sala</button><p class="form-feedback" id="gameMessageFeedback"></p></form>
           <form id="restartForm" class="form-card compact"><label>Mensagem antes de reiniciar<textarea name="message" rows="2" maxlength="400" placeholder="Ex.: O servidor será reiniciado em instantes."></textarea></label><button class="button button-danger full" type="submit">Reiniciar Empostor</button><p class="small-muted">Reinicia apenas o serviço eouser-br.service. Não reinicia o VPS nem o Caddy.</p><p class="form-feedback" id="restartFeedback"></p></form>
         </div>
       </div>
