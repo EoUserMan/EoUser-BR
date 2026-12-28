@@ -181,6 +181,21 @@
         const data = await adminRequest("/admin/games");
         const items = Array.isArray(data) ? data : data.games || [];
         $("adminGames").innerHTML = items.length ? items.map(g => '<div class="admin-row"><div><b>Sala ' + esc(g.code) + '</b><p>' + esc(g.state) + ' · ' + esc(g.playerCount) + '/' + esc(g.maxPlayers) + ' jogadores · Host: ' + esc(g.host) + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-game-public="' + esc(g.code) + '" data-public="' + (!g.isPublic) + '">' + (g.isPublic ? "Tornar privada" : "Tornar pública") + '</button><button class="button button-danger small" data-game-end="' + esc(g.code) + '">Encerrar sala</button></div></div>').join("") : '<div class="empty-state">Nenhuma sala ativa.</div>';
+        const clientData = await adminRequest("/admin/clients");
+        const clients = Array.isArray(clientData) ? clientData : (clientData.clients || clientData.items || []);
+        $("adminClients").innerHTML = clients.length ? clients.map(c => {
+          const id = c.clientId ?? c.id ?? c.clientID;
+          const name = c.name || c.playerName || c.player?.name || "Jogador";
+          const fc = c.friendCode || c.friendcode || c.player?.friendCode || "";
+          const game = c.gameCode || c.game || "Fora de sala";
+          return '<div class="admin-row"><div><b>' + esc(name) + '</b><p>Client ID: ' + esc(id ?? "—") + ' · ' + esc(fc) + ' · Sala: ' + esc(game) + '</p></div><div class="admin-row-actions">' + (id != null ? '<button class="button button-danger small" data-client-kick="' + esc(id) + '">Expulsar</button>' : '') + '</div></div>';
+        }).join("") : '<div class="empty-state">Nenhum jogador conectado ou a API não retornou clientes.</div>';
+        const banData = await adminRequest("/admin/bans");
+        const bans = Array.isArray(banData) ? banData : (banData.bans || banData.items || []);
+        $("adminBans").innerHTML = bans.length ? bans.map(b => {
+          const value = b.value || b.friendCode || b.ip || b.target || "Banimento";
+          return '<div class="admin-row"><div><b>' + esc(value) + '</b><p>' + esc(b.reason || "Sem motivo informado") + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-unban="' + esc(value) + '">Remover ban</button></div></div>';
+        }).join("") : '<div class="empty-state">Nenhum banimento listado.</div>';
       }
     } catch (e) { toast(e.message); }
   }
@@ -189,7 +204,19 @@
     const action = event.target.closest("[data-request-action]");
     const end = event.target.closest("[data-game-end]");
     const privacy = event.target.closest("[data-game-public]");
+    const kick = event.target.closest("[data-client-kick]");
+    const unban = event.target.closest("[data-unban]");
     try {
+      if (kick) {
+        if (!confirm("Expulsar o jogador Client ID " + kick.dataset.clientKick + "?")) return;
+        await adminRequest("/admin/kick", "POST", { clientId:Number(kick.dataset.clientKick), reason:"Ação administrativa EoUser-BR" });
+        await loadAdminTab("games"); toast("Comando de expulsão enviado.");
+      }
+      if (unban) {
+        if (!confirm("Remover o banimento de " + unban.dataset.unban + "?")) return;
+        await adminRequest("/admin/unban/fc", "POST", { value:unban.dataset.unban });
+        await loadAdminTab("games"); toast("Solicitação de remoção enviada.");
+      }
       if (action) {
         await adminRequest("/admin/cc-requests/" + encodeURIComponent(action.dataset.id) + "/" + action.dataset.requestAction, "POST", {});
         await loadAdminTab("requests"); toast("Solicitação atualizada.");
@@ -212,6 +239,26 @@
       await adminRequest("/admin/profiles/status", "POST", { friendCode:data.friendCode.trim(), field:data.field, enabled:data.enabled === "true" });
       await loadAdminTab("profiles"); toast("Status do perfil atualizado.");
     } catch (e) { toast(e.message); }
+  });
+  $("banForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    data.friendCode = String(data.friendCode || "").trim();
+    if (!fcValid(data.friendCode)) return toast("Friend Code inválido.");
+    if (!data.reason) data.reason = "Banimento administrativo EoUser-BR";
+    if (!data.duration) data.duration = null;
+    try {
+      await adminRequest("/admin/ban/fc", "POST", data);
+      event.currentTarget.reset(); await loadAdminTab("games"); toast("Solicitação de banimento enviada.");
+    } catch (e) { toast(e.message); }
+  });
+  $("gameMessageForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    try {
+      await adminRequest("/admin/game/message", "POST", data);
+      setFeedback("gameMessageFeedback", "Mensagem enviada para a sala."); event.currentTarget.reset();
+    } catch (e) { setFeedback("gameMessageFeedback", e.message, true); }
   });
   $("broadcastForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
