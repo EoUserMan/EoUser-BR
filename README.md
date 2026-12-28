@@ -1,48 +1,50 @@
 # EoUser-BR
 
-Portal oficial da região comunitária EoUser-BR para Among Us.
+Portal oficial da região EoUser-BR para Among Us.
 
-## Recursos do site
-- Salas públicas e estado do servidor lidos da API do Empostor.
-- Perfis com Friend Code e selo verificado/Creator.
-- Solicitações de CC com fila de aprovação.
-- Admin Panel personalizado integrado à autenticação do Admin Panel nativo do Empostor.
-- Listagem administrativa de salas, broadcast, fim de partida e alteração de privacidade.
-- Reinício de \`eouser-br.service\`, com mensagem personalizada enviada às salas antes do reinício.
+## Componentes
+- Site estático: GitHub Pages.
+- API privada: ASP.NET Core 8, escutando somente em 127.0.0.1:22024.
+- Integração do servidor: plugin compilado contra Empostor.Api 2.0.2.
+- Dados do portal: perfis, badges e solicitações de CC.
+- Admin Panel: autenticação pela senha do Admin Panel do Empostor; o Friend Code do proprietário é apenas o identificador.
 
-## Publicação no GitHub Pages
-O workflow \`.github/workflows/pages.yml\` publica a branch \`main\`. Uma vez, no GitHub, selecione **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-URL prevista: https://eouserman.github.io/EoUser-BR/
+## Publicar o site
+No GitHub, abra **Settings → Pages → Build and deployment** e escolha **GitHub Actions**. O workflow `.github/workflows/pages.yml` publica a branch `main`.
 
-## Instalar a API no VPS
-No Termux, entre no servidor:
+URL do site: https://eouserman.github.io/EoUser-BR/
 
-\`\`\`bash
+## Instalar no VPS (Debian 13 / Empostor 2.0.2)
+**Use somente este instalador:** `vps/install.sh`. Ele compila a API e o plugin, instala o plugin em `/opt/eouser-br/plugins`, cria o serviço da API e configura a rota HTTPS `/siteapi` no Caddy. Faz backup do Caddyfile antes de alterá-lo e valida a configuração antes de recarregar o Caddy.
+
+No Termux, conecte-se:
+```bash
 ssh -p 20990 root@fr2.switched.cloud
-\`\`\`
+```
 
-Dentro do VPS, execute:
+Já dentro do VPS, execute:
+```bash
+curl -fsSL https://raw.githubusercontent.com/EoUserMan/EoUser-BR/main/vps/install.sh -o /root/install-eouser-br.sh
+bash /root/install-eouser-br.sh
+```
 
-\`\`\`bash
-curl -fsSL https://raw.githubusercontent.com/EoUserMan/EoUser-BR/main/deploy/install.sh -o /root/install-eouser-br-site.sh
-bash /root/install-eouser-br-site.sh
-\`\`\`
+O instalador pode solicitar uma senha forte para o Admin Panel caso a senha atual esteja vazia ou seja padrão. Digite-a diretamente no terminal do VPS; nunca a envie no chat.
 
-O instalador cria o serviço \`eouser-br-site.service\`, abre a API somente em \`127.0.0.1:22100\`, concede ao usuário da API permissão exclusiva para reiniciar \`eouser-br.service\` e adiciona a rota HTTPS \`/siteapi\` no Caddy, preservando o proxy do Empostor.
+## Verificações após instalar
+```bash
+systemctl status eouser-br.service --no-pager
+systemctl status eouser-br-site-api.service --no-pager
+curl -fsS http://127.0.0.1:22024/health
+curl -fsS https://eouser-br.duckdns.org:20991/siteapi/health
+journalctl -u eouser-br-site-api.service -n 60 --no-pager
+```
 
-## Login administrativo
-- Friend Code do proprietário: \`closense#5474\`.
-- Esse perfil é criado como verificado.
-- A senha solicitada pelo site é a senha já configurada em \`/opt/eouser-br/config.json\`, em \`Admin.Password\`. Ela é validada diretamente pelo endpoint de login do Empostor; não é armazenada pela API do site.
-- Friend Code é um identificador público, não uma senha. Somente o código não libera o Admin Panel.
+## Proprietário e segurança
+O Friend Code de proprietário configurado é `closense#5474`. O perfil é criado com selo verificado, CC e função owner no armazenamento do portal. O Friend Code é público e não é senha. O Admin Panel exige também a senha do Empostor; não é seguro conceder administração somente por digitar um Friend Code.
 
-## Diagnóstico
-\`\`\`bash
-systemctl status eouser-br-site.service --no-pager
-journalctl -u eouser-br-site.service -n 50 --no-pager
-curl -i http://127.0.0.1:22100/status
-curl -i https://eouser-br.duckdns.org:20991/siteapi/status
-\`\`\`
-
-## Integrações que dependem de mod do jogo
-O site já pode exibir o badge verificado no perfil. O comando de chat \`/site\` e o ícone gráfico dentro do Among Us (chat, reunião e lista de jogadores) dependem de um plugin Empostor e de um mod cliente; o site não consegue alterar a interface do jogo original sozinho. A API também não concede verificação automática só porque alguém digitou um Friend Code em um formulário.
+## Limites de integração
+- O comando `/site` do plugin responde com o Friend Code da conexão que enviou o comando.
+- O site pode exibir o selo de verificado no perfil e administrar solicitações de CC.
+- O plugin atual ainda não sincroniza automaticamente perfis de jogadores comuns com o banco do site nem prova posse do Friend Code fora da conexão atual.
+- O selo dentro do chat, reunião e lista de jogadores exige também um mod cliente compatível; o plugin de servidor sozinho não desenha ícones na interface do Among Us.
+- A disponibilidade de operações administrativas depende dos endpoints oferecidos pelo Empostor 2.0.2. O Admin Panel nativo continua disponível em `https://eouser-br.duckdns.org:20991/admin`.
