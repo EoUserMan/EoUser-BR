@@ -69,9 +69,3 @@ public sealed class SiteCommand : ICommand
 
     private sealed record TicketRequest(string Token, string FriendCode, long ExpiresAt, string Signature);
 }
-
-internal static class SiteIdentity
-{
-    public const string OwnerFriendCode = "closesense#5474";
-    public const string Website = "https://eouserman.github.io/EoUser-BR/";
-}
