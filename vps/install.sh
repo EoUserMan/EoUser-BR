@@ -2,152 +2,160 @@
 set -Eeuo pipefail
 
 REPO_ARCHIVE="https://github.com/EoUserMan/EoUser-BR/archive/refs/heads/main.tar.gz"
-SRC_DIR="/opt/eouser-br-site-src"
-DOTNET_DIR="/opt/eouser-br-dotnet"
-API_DIR="/opt/eouser-br-site-api"
-API_PUBLISH="$API_DIR/publish"
-DATA_DIR="/var/lib/eouser-br-site-api"
 CONFIG="/opt/eouser-br/config.json"
 CADDY_FILE="/etc/caddy/Caddyfile"
-SERVICE_NAME="eouser-br.service"
+SERVICE="eouser-br.service"
 API_SERVICE="eouser-br-site-api.service"
+DOTNET_DIR="/opt/eouser-br-dotnet"
+API_DIR="/opt/eouser-br-site-api"
+PUBLISH="$API_DIR/publish"
+DATA_DIR="/var/lib/eouser-br-site-api"
+GROUP="eouserbr-data"
+SECRET_DIR="/etc/eouser-br"
+SECRET_FILE="$SECRET_DIR/ticket.key"
 OWNER_FC="closense#5474"
 
-say() { printf '\n[ EoUser-BR ] %s\n' "$*"; }
-fail() { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
+say(){ printf '\n[EoUser-BR] %s\n' "$*"; }
+fail(){ printf '\nERRO: %s\n' "$*" >&2; exit 1; }
 
-[[ "$(id -u)" -eq 0 ]] || fail "Execute este instalador como root."
-command -v systemctl >/dev/null 2>&1 || fail "systemd não foi encontrado."
-[[ -f "$CONFIG" ]] || fail "Não encontrei $CONFIG. Confira o caminho do Empostor."
-systemctl cat "$SERVICE_NAME" >/dev/null 2>&1 || fail "O serviço $SERVICE_NAME não existe."
-[[ -f "$CADDY_FILE" ]] || fail "Não encontrei $CADDY_FILE."
+[[ "$(id -u)" -eq 0 ]] || fail "Execute como root."
+[[ -f "$CONFIG" ]] || fail "Empostor não encontrado em /opt/eouser-br."
+[[ -f "$CADDY_FILE" ]] || fail "Caddyfile não encontrado."
+systemctl cat "$SERVICE" >/dev/null 2>&1 || fail "Serviço $SERVICE não encontrado."
+command -v caddy >/dev/null || fail "Caddy não está instalado."
 
-say "Instalando ferramentas necessárias..."
+exec 9>/run/lock/eouser-br-install.lock
+flock -n 9 || fail "Já existe um instalador em execução."
+
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="/opt/eouser-br-backups/$STAMP"
+install -d -m 0700 "$BACKUP"
+cp -a "$CONFIG" "$BACKUP/config.json"
+cp -a "$CADDY_FILE" "$BACKUP/Caddyfile"
+[[ ! -f /opt/eouser-br/plugins/EoUserBRPlugin.dll ]] || cp -a /opt/eouser-br/plugins/EoUserBRPlugin.dll "$BACKUP/"
+
+say "Backup salvo em $BACKUP"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y curl ca-certificates tar gzip python3 sudo
+apt-get install -y curl ca-certificates tar gzip python3 sudo openssl
 
-say "Baixando os arquivos do site..."
-mkdir -p "$SRC_DIR"
-TMP_ARCHIVE="$(mktemp)"
-TMP_EXTRACT="$(mktemp -d)"
-curl -fsSL "$REPO_ARCHIVE" -o "$TMP_ARCHIVE"
-tar -xzf "$TMP_ARCHIVE" --strip-components=1 -C "$TMP_EXTRACT"
-[[ -f "$TMP_EXTRACT/server-api/Program.cs" && -f "$TMP_EXTRACT/plugin/EoUserBRPlugin.csproj" ]] || fail "O repositório baixado não contém a API ou o plugin esperados."
-cp -a "$TMP_EXTRACT/." "$SRC_DIR/"
-rm -rf "$TMP_ARCHIVE" "$TMP_EXTRACT"
+say "Baixando a versão atual do repositório..."
+ARCHIVE="$(mktemp)"
+SRC="$(mktemp -d)"
+trap 'rm -f "$ARCHIVE"; rm -rf "$SRC"' EXIT
+curl -fsSL "$REPO_ARCHIVE" -o "$ARCHIVE"
+tar -xzf "$ARCHIVE" --strip-components=1 -C "$SRC"
+for required in server-api/Program.cs plugin/SiteCommand.cs plugin/SiteStartup.cs plugin/RoomCodeListener.cs; do
+  [[ -s "$SRC/$required" ]] || fail "Arquivo obrigatório ausente: $required"
+done
+install -d /opt/eouser-br-site-src
+cp -a "$SRC/." /opt/eouser-br-site-src/
 
-say "Verificando a senha do Admin Panel do Empostor..."
-if python3 - "$CONFIG" <<'PY'
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as f:
-    cfg = json.load(f)
-password = (cfg.get("Admin") or {}).get("Password", "")
-sys.exit(0 if not password or password in ("CHANGE-ME", "admin123") else 1)
-PY
-then
-  printf 'A senha atual do Admin Panel está vazia ou é padrão.\n'
-  printf 'Crie uma senha forte (mínimo 14 caracteres). Ela não será exibida.\n'
-  while true; do
-    read -r -s -p "Nova senha do Admin Panel: " ADMIN_PASSWORD </dev/tty
-    printf '\n'
-    [[ "${#ADMIN_PASSWORD}" -ge 14 ]] && break
-    printf 'Use pelo menos 14 caracteres.\n'
-  done
-  read -r -s -p "Repita a senha: " ADMIN_CONFIRM </dev/tty
-  printf '\n'
-  [[ "$ADMIN_PASSWORD" == "$ADMIN_CONFIRM" ]] || fail "As senhas não coincidem. Nenhuma senha foi alterada."
-  EOUSER_NEW_ADMIN_PASSWORD="$ADMIN_PASSWORD" python3 - "$CONFIG" <<'PY'
-import json, os, sys
-path = sys.argv[1]
-with open(path, encoding="utf-8") as f:
-    cfg = json.load(f)
-cfg.setdefault("Admin", {})["Password"] = os.environ["EOUSER_NEW_ADMIN_PASSWORD"]
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(cfg, f, ensure_ascii=False, indent=2)
-    f.write("\n")
-PY
-  unset ADMIN_PASSWORD ADMIN_CONFIRM
-  say "Senha do Admin Panel configurada no config.json."
-else
-  say "Já existe uma senha personalizada. Ela será mantida."
+say "Configurando permissões compartilhadas..."
+getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"
+id eouserbrapi >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin eouserbrapi
+usermod -aG "$GROUP" eouserbrapi
+EMP_USER="$(systemctl show "$SERVICE" -p User --value 2>/dev/null || true)"
+[[ -n "$EMP_USER" ]] || EMP_USER=root
+id "$EMP_USER" >/dev/null 2>&1 && usermod -aG "$GROUP" "$EMP_USER" || true
+install -d -o eouserbrapi -g "$GROUP" -m 2770 "$DATA_DIR"
+chown -R eouserbrapi:"$GROUP" "$DATA_DIR"
+find "$DATA_DIR" -type d -exec chmod 2770 {} \;
+find "$DATA_DIR" -type f -exec chmod 660 {} \;
+if [[ ! -f "$DATA_DIR/room-codes.json" ]]; then
+  printf '[]\n' > "$DATA_DIR/room-codes.json"
+  chown eouserbrapi:"$GROUP" "$DATA_DIR/room-codes.json"
+  chmod 660 "$DATA_DIR/room-codes.json"
 fi
 
-say "Configurando o caminho do plugin no Empostor..."
-python3 - "$CONFIG" <<'PY'
+say "Criando chave privada de tickets..."
+install -d -o root -g "$GROUP" -m 0750 "$SECRET_DIR"
+[[ -s "$SECRET_FILE" ]] || openssl rand -hex 32 > "$SECRET_FILE"
+chown root:"$GROUP" "$SECRET_FILE"
+chmod 0640 "$SECRET_FILE"
+
+say "Verificando senha do Admin Panel..."
+GENERATED_ADMIN_PASSWORD=""
+if python3 - "$CONFIG" <<'PY'
 import json, sys
-path = sys.argv[1]
-with open(path, encoding="utf-8") as f:
-    cfg = json.load(f)
-plugin = cfg.setdefault("PluginLoader", {})
-paths = plugin.setdefault("Paths", [])
-plugin_path = "/opt/eouser-br/plugins"
-if plugin_path not in paths:
-    paths.append(plugin_path)
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(cfg, f, ensure_ascii=False, indent=2)
+with open(sys.argv[1], encoding="utf-8") as f: cfg=json.load(f)
+p=(cfg.get("Admin") or {}).get("Password","")
+sys.exit(0 if not p or p in ("CHANGE-ME","admin123") else 1)
+PY
+then
+  GENERATED_ADMIN_PASSWORD="$(openssl rand -hex 18)"
+  EOUSER_NEW_ADMIN_PASSWORD="$GENERATED_ADMIN_PASSWORD" python3 - "$CONFIG" <<'PY'
+import json, os, sys
+p=sys.argv[1]
+with open(p,encoding="utf-8") as f: c=json.load(f)
+c.setdefault("Admin",{})["Password"]=os.environ["EOUSER_NEW_ADMIN_PASSWORD"]
+with open(p,"w",encoding="utf-8") as f:
+    json.dump(c,f,ensure_ascii=False,indent=2)
     f.write("\n")
 PY
+  printf '%s\n' "$GENERATED_ADMIN_PASSWORD" > "$SECRET_DIR/admin-password.txt"
+  chmod 0600 "$SECRET_DIR/admin-password.txt"
+  say "Senha administrativa forte criada."
+else
+  say "Senha personalizada existente preservada."
+fi
 
-say "Instalando o .NET 8 SDK se necessário..."
-mkdir -p "$DOTNET_DIR"
+say "Habilitando diretório do plugin..."
+python3 - "$CONFIG" <<'PY'
+import json,sys
+p=sys.argv[1]
+with open(p,encoding="utf-8") as f: c=json.load(f)
+paths=c.setdefault("PluginLoader",{}).setdefault("Paths",[])
+if "/opt/eouser-br/plugins" not in paths: paths.append("/opt/eouser-br/plugins")
+with open(p,"w",encoding="utf-8") as f:
+    json.dump(c,f,ensure_ascii=False,indent=2)
+    f.write("\n")
+PY
+install -d /opt/eouser-br/plugins
+
+say "Instalando SDK .NET 8..."
+install -d "$DOTNET_DIR"
 if [[ ! -x "$DOTNET_DIR/dotnet" ]] || ! "$DOTNET_DIR/dotnet" --list-sdks 2>/dev/null | grep -q '^8\.'; then
   curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/eouser-dotnet-install.sh
   bash /tmp/eouser-dotnet-install.sh --channel 8.0 --install-dir "$DOTNET_DIR"
 fi
 DOTNET="$DOTNET_DIR/dotnet"
-[[ -x "$DOTNET" ]] || fail "Não foi possível instalar o .NET SDK."
-"$DOTNET" --list-sdks | grep -q '^8\.' || fail "O SDK .NET 8 não foi instalado corretamente."
+"$DOTNET" --list-sdks | grep -q '^8\.' || fail "SDK .NET 8 indisponível."
 
-say "Compilando a API do site..."
-mkdir -p "$API_PUBLISH"
-"$DOTNET" publish "$SRC_DIR/server-api/EoUserBR.SiteApi.csproj" -c Release -o "$API_PUBLISH"
+say "Compilando API..."
+install -d "$PUBLISH"
+"$DOTNET" publish /opt/eouser-br-site-src/server-api/EoUserBR.SiteApi.csproj -c Release -o "$PUBLISH"
 
-say "Compilando o plugin para Empostor.Api 2.0.2..."
-PLUGIN_BUILD="/tmp/eouserbr-plugin-build"
+say "Compilando plugin Empostor..."
+PLUGIN_BUILD="$(mktemp -d)"
+"$DOTNET" publish /opt/eouser-br-site-src/plugin/EoUserBRPlugin.csproj -c Release -o "$PLUGIN_BUILD"
+[[ -s "$PLUGIN_BUILD/EoUserBRPlugin.dll" ]] || fail "Plugin não compilado."
+install -o root -g root -m 0644 "$PLUGIN_BUILD/EoUserBRPlugin.dll" /opt/eouser-br/plugins/EoUserBRPlugin.dll
 rm -rf "$PLUGIN_BUILD"
-mkdir -p "$PLUGIN_BUILD"
-"$DOTNET" publish "$SRC_DIR/plugin/EoUserBRPlugin.csproj" -c Release -o "$PLUGIN_BUILD"
-[[ -f "$PLUGIN_BUILD/EoUserBRPlugin.dll" ]] || fail "O plugin não gerou EoUserBRPlugin.dll."
 
-say "Instalando o plugin..."
-mkdir -p /opt/eouser-br/plugins
-cp "$PLUGIN_BUILD/EoUserBRPlugin.dll" /opt/eouser-br/plugins/EoUserBRPlugin.dll
-chmod 644 /opt/eouser-br/plugins/EoUserBRPlugin.dll
-
-say "Preparando a conta limitada da API..."
-if ! id eouserbrapi >/dev/null 2>&1; then
-  useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin eouserbrapi
-fi
-install -d -o eouserbrapi -g eouserbrapi -m 0750 "$DATA_DIR"
+say "Instalando serviço da API..."
 chown -R root:root "$API_DIR"
 find "$API_DIR" -type d -exec chmod 755 {} \;
 find "$API_DIR" -type f -exec chmod 644 {} \;
-
-say "Permitindo somente reiniciar o serviço do Empostor..."
-SYSTEMCTL_BIN="$(command -v systemctl)"
-SUDOERS_FILE="/etc/sudoers.d/eouser-br-site-api"
-printf 'eouserbrapi ALL=(root) NOPASSWD: %s restart %s\n' "$SYSTEMCTL_BIN" "$SERVICE_NAME" > "$SUDOERS_FILE"
-chmod 0440 "$SUDOERS_FILE"
-visudo -cf "$SUDOERS_FILE" >/dev/null || fail "A regra sudoers não passou na validação."
-
-say "Criando serviço da API..."
 cat > "/etc/systemd/system/$API_SERVICE" <<EOF
 [Unit]
 Description=EoUser-BR Website API
-After=network-online.target $SERVICE_NAME
+After=network-online.target $SERVICE
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=eouserbrapi
 Group=eouserbrapi
-WorkingDirectory=$API_PUBLISH
+SupplementaryGroups=$GROUP
+UMask=0002
+WorkingDirectory=$PUBLISH
 Environment=DOTNET_ROOT=$DOTNET_DIR
 Environment=EOUSER_OWNER_FC=$OWNER_FC
 Environment=EOUSER_SITE_ORIGIN=https://eouserman.github.io
 Environment=EOUSER_DATA_DIR=$DATA_DIR
-ExecStart=$DOTNET $API_PUBLISH/EoUserBR.SiteApi.dll
+Environment=EOUSER_TICKET_SECRET_FILE=$SECRET_FILE
+ExecStart=$DOTNET $PUBLISH/EoUserBR.SiteApi.dll
 Restart=on-failure
 RestartSec=4
 ProtectSystem=full
@@ -159,55 +167,71 @@ ReadWritePaths=$DATA_DIR
 WantedBy=multi-user.target
 EOF
 
-say "Adicionando a rota /siteapi ao Caddy..."
-CADDY_BACKUP="$CADDY_FILE.eouser-backup-$(date +%Y%m%d%H%M%S)"
-cp -a "$CADDY_FILE" "$CADDY_BACKUP"
-if ! grep -q 'handle_path /siteapi/\*' "$CADDY_FILE"; then
+say "Compartilhando os códigos personalizados com o Empostor..."
+install -d "/etc/systemd/system/$SERVICE.d"
+cat > "/etc/systemd/system/$SERVICE.d/eouser-br-site.conf" <<EOF
+[Service]
+Environment=EOUSER_DATA_DIR=$DATA_DIR
+SupplementaryGroups=$GROUP
+EOF
+
+say "Adicionando /siteapi ao Caddy..."
+CADDY_SAVE="$BACKUP/Caddyfile.before-siteapi"
+cp -a "$CADDY_FILE" "$CADDY_SAVE"
+if ! grep -Fq 'handle_path /siteapi/*' "$CADDY_FILE"; then
   python3 - "$CADDY_FILE" <<'PY'
 import sys
-path = sys.argv[1]
-with open(path, encoding="utf-8") as f:
-    data = f.read()
-needle = "reverse_proxy 127.0.0.1:22023"
-if needle not in data:
-    raise SystemExit("Não encontrei o reverse_proxy original 127.0.0.1:22023. O Caddyfile não foi alterado.")
-route = """handle_path /siteapi/* {
+p=sys.argv[1]
+with open(p,encoding="utf-8") as f: s=f.read()
+needle="reverse_proxy 127.0.0.1:22023"
+if needle not in s: raise SystemExit("Não encontrei o reverse_proxy Empostor. Caddyfile não foi alterado.")
+route="""handle_path /siteapi/* {
     reverse_proxy 127.0.0.1:22024
 }
 
 """
-data = data.replace(needle, route + needle, 1)
-with open(path, "w", encoding="utf-8") as f:
-    f.write(data)
+s=s.replace(needle,route+needle,1)
+with open(p,"w",encoding="utf-8") as f: f.write(s)
 PY
 fi
-
+if ! grep -Fq 'handle_path /siteapi/*' "$CADDY_FILE" || ! grep -Fq 'reverse_proxy 127.0.0.1:22024' "$CADDY_FILE"; then
+  cp -a "$CADDY_SAVE" "$CADDY_FILE"
+  fail "A rota do Caddy não ficou correta; configuração restaurada."
+fi
 if ! caddy validate --config "$CADDY_FILE" --adapter caddyfile; then
-  cp -a "$CADDY_BACKUP" "$CADDY_FILE"
-  fail "Caddy rejeitou a configuração. O arquivo original foi restaurado."
+  cp -a "$CADDY_SAVE" "$CADDY_FILE"
+  fail "Caddy rejeitou a configuração; arquivo anterior restaurado."
 fi
 
-say "Ativando os serviços..."
+say "Reiniciando serviços para carregar a nova integração..."
 systemctl daemon-reload
-systemctl enable --now "$API_SERVICE"
+systemctl enable "$API_SERVICE"
 systemctl restart "$API_SERVICE"
 systemctl reload caddy
-systemctl restart "$SERVICE_NAME"
+systemctl restart "$SERVICE"
 
-say "Testando a API local..."
-for attempt in $(seq 1 15); do
-  if curl -fsS http://127.0.0.1:22024/health >/dev/null; then break; fi
+say "Testando API e perfil verificado do proprietário..."
+healthy=0
+for attempt in $(seq 1 20); do
+  if curl -fsS http://127.0.0.1:22024/health >/dev/null; then healthy=1; break; fi
   sleep 2
 done
-curl -fsS http://127.0.0.1:22024/health >/dev/null || fail "A API não respondeu na porta local 22024. Veja journalctl -u $API_SERVICE."
-curl -fsS "http://127.0.0.1:22024/profiles/closense%235474" >/dev/null || true
+[[ "$healthy" -eq 1 ]] || { journalctl -u "$API_SERVICE" -n 70 --no-pager || true; fail "API não respondeu na porta 22024."; }
+curl -fsS 'http://127.0.0.1:22024/profiles/closense%235474' >/dev/null || fail "Não foi possível inicializar o perfil do proprietário."
 
 say "Instalação concluída."
 printf '\nSite: https://eouserman.github.io/EoUser-BR/\n'
-printf 'API HTTPS: https://eouser-br.duckdns.org:20991/siteapi/health\n'
-printf 'Admin Panel do Empostor: https://eouser-br.duckdns.org:20991/admin\n'
-printf 'Plugin instalado: /opt/eouser-br/plugins/EoUserBRPlugin.dll\n'
-printf 'API local: 127.0.0.1:22024\n'
-printf '\nO comando /site e o alias #site respondem com o Friend Code do jogador.\n'
-printf 'O painel do site usa a mesma senha protegida do Admin Panel do Empostor.\n'
-printf 'Guarde sua senha; não a envie no chat.\n'
+printf 'API: https://eouser-br.duckdns.org:20991/siteapi/health\n'
+printf 'Admin nativo: https://eouser-br.duckdns.org:20991/admin\n'
+printf 'Plugin instalado em /opt/eouser-br/plugins/EoUserBRPlugin.dll\n'
+printf 'Comando privado no chat Empostor: #site\n'
+printf 'CC/verificados: salas destacadas em vermelho e agrupadas no topo.\n'
+printf 'Códigos personalizados: 4 ou 6 letras por Friend Code anfitrião.\n'
+if [[ -n "$GENERATED_ADMIN_PASSWORD" ]]; then
+  printf '\nSENHA NOVA DO ADMIN PANEL (guarde):\n%s\n' "$GENERATED_ADMIN_PASSWORD"
+else
+  printf '\nA senha atual do Admin Panel foi mantida, sem ser revelada.\n'
+fi
+printf '\nBackup: %s\n' "$BACKUP"
+printf 'API logs: journalctl -u %s -n 80 --no-pager\n' "$API_SERVICE"
+printf 'Empostor logs: journalctl -u %s -n 80 --no-pager\n' "$SERVICE"
