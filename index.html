@@ -18,12 +18,12 @@
     <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
     <nav id="mainNav">
       <a href="#salas">Salas</a><a href="#regiao">Região</a><a href="#ranking">Ranking</a><a href="#criadores">Criadores</a><a href="#perfil">Perfis</a>
-      <a class="nav-admin" href="#admin">Admin Panel <span class="lock-icon">▣</span></a>
+      <a href="#ajuda">Ajuda</a>
     </nav>
   </header>
 
   <main>
-    <section class="hero section-wrap" id="inicio">
+    <section class="hero section-wrap tab-page" id="inicio">
       <div class="hero-copy">
         <div class="eyebrow"><span class="live-dot"></span> SERVIDOR DA COMUNIDADE</div>
         <h1>O Among Us<br><span>conectado ao Brasil.</span></h1>
@@ -46,7 +46,7 @@
       </div>
     </section>
 
-    <section class="section-wrap section" id="salas">
+    <section class="section-wrap section tab-page hidden" id="salas">
       <div class="section-heading">
         <div><div class="eyebrow">PARTIDAS AO VIVO</div><h2>Salas públicas</h2><p>Salas públicas visíveis no servidor neste momento.</p></div>
         <button class="button button-outline small" id="refreshRooms">↻ Atualizar</button>
@@ -55,7 +55,7 @@
       <p class="section-note" id="roomsUpdated">Atualização automática quando a API estiver conectada.</p>
     </section>
 
-    <section class="section-dark" id="regiao">
+    <section class="section-dark tab-page hidden" id="regiao">
       <div class="section-wrap section region-layout">
         <div>
           <div class="eyebrow">ENTRE NA COMUNIDADE</div><h2>Adicione a região<br> EoUser-BR.</h2>
@@ -80,12 +80,12 @@
       </div>
     </section>
 
-    <section class="section-wrap section" id="ranking">
+    <section class="section-wrap section tab-page hidden" id="ranking">
       <div class="section-heading"><div><div class="eyebrow">DESTAQUES DA COMUNIDADE</div><h2>Ranking</h2><p>O ranking competitivo será exibido quando a coleta de estatísticas validadas estiver ativa.</p></div></div>
       <div class="coming-panel"><div class="coming-icon">↗</div><div><b>Estatísticas em preparação</b><p>Partidas, vitórias, tarefas e eliminações precisam ser registradas e validadas pelo servidor. Nenhum ponto fictício será exibido.</p></div><span class="status-pill muted">EM PREPARAÇÃO</span></div>
     </section>
 
-    <section class="section-dark" id="criadores">
+    <section class="section-dark tab-page hidden" id="criadores">
       <div class="section-wrap section creator-layout">
         <div><div class="eyebrow">FAÇA PARTE</div><h2>Programa de<br>criadores de conteúdo.</h2><p>Envie sua solicitação para participar como CC da comunidade EoUser-BR. O Friend Code identifica seu perfil; a aprovação é feita pelo proprietário.</p></div>
         <form class="form-card" id="ccForm">
@@ -100,18 +100,18 @@
       </div>
     </section>
 
-    <section class="section-wrap section" id="perfil">
+    <section class="section-wrap section tab-page hidden" id="perfil">
       <div class="section-heading"><div><div class="eyebrow">IDENTIDADE E BADGES</div><h2>Consultar perfil</h2><p>Pesquise pelo Friend Code para ver os status públicos do perfil.</p></div></div>
       <form class="profile-search" id="profileForm"><input id="profileCode" placeholder="Digite o Friend Code (ex.: closense#5474)" maxlength="40" required><button class="button button-light" type="submit">Pesquisar</button></form>
       <div id="profileResult" class="profile-result hidden"></div>
       <div class="badge-legend"><span class="verified-badge" aria-label="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 4l3-.1.9 2.8 2.4 1.8-.9 2.9.9 2.9-2.4 1.8-.9 2.8-3-.1-2.6 1.5-2.6-1.5-3 .1-.9-2.8-2.4-1.8.9-2.9-.9-2.9 2.4-1.8.9-2.8 3 .1Z"/><path class="badge-check" d="m8.2 12.2 2.4 2.4 5.3-5.3"/></svg></span> Perfil verificado <span class="creator-mark">CC</span> Criador de conteúdo</div>
     </section>
 
-    <section class="section-dark" id="ajuda">
+    <section class="section-dark tab-page hidden" id="ajuda">
       <div class="section-wrap section faq-grid">
         <div><div class="eyebrow">CENTRAL DE AJUDA</div><h2>Tem alguma dúvida?</h2><p>Veja as respostas mais comuns sobre a região e os perfis.</p></div>
         <div class="faq-list">
-          <details><summary>O que o comando /site faz?</summary><p>Quando o plugin de chat /site for instalado no servidor, o comando mostrará o Friend Code associado à conexão atual. O comando ainda precisa dessa integração para funcionar dentro do jogo.</p></details>
+          <details><summary>O que o comando #site faz?</summary><p>O comando abre um link privado no motivo da desconexão, evitando publicar o endereço no chat da sala. O link contém um código temporário e de uso único.</p></details>
           <details><summary>O Friend Code é minha senha?</summary><p>Não. Ele é um identificador público do Among Us. A senha do Admin Panel é separada e nunca deve ser compartilhada.</p></details>
           <details><summary>O ícone de verificado aparece dentro do jogo?</summary><p>O site mostra o selo gráfico. Para desenhá-lo no chat, reunião e lista de jogadores do Among Us, também será necessário um mod cliente compatível instalado nos jogadores.</p></details>
           <details><summary>Como entro em uma sala?</summary><p>Selecione a região EoUser-BR no jogo. Para entrar em uma sala específica, use o código fornecido pelo anfitrião.</p></details>
@@ -119,11 +119,10 @@
       </div>
     </section>
 
-    <section class="section-wrap section admin-section" id="admin">
+    <section class="section-wrap section admin-section tab-page hidden" id="admin">
       <div class="section-heading"><div><div class="eyebrow">ÁREA RESTRITA</div><h2>Admin Panel</h2><p>Gerencie solicitações, perfis, salas e operações do servidor.</p></div></div>
       <div id="adminLoginCard" class="admin-login-card">
         <form id="adminLoginForm">
-          <label>Friend Code do proprietário<input name="friendCode" value="closense#5474" autocomplete="username" required></label>
           <label>Senha do Admin Panel<input name="password" type="password" autocomplete="current-password" placeholder="Senha configurada no servidor" required></label>
           <button class="button button-light full" type="submit">Entrar no Admin Panel</button>
           <p class="form-feedback" id="adminLoginFeedback" role="status"></p>
@@ -137,6 +136,7 @@
           <button class="admin-tab" data-admin-tab="requests">Pedidos de CC</button>
           <button class="admin-tab" data-admin-tab="profiles">Perfis</button>
           <button class="admin-tab" data-admin-tab="games">Salas e jogadores</button>
+          <button class="admin-tab" data-admin-tab="codes">Códigos personalizados</button>
           <button class="admin-tab" data-admin-tab="server">Servidor</button>
         </div>
         <div class="admin-pane" id="admin-overview"><div class="admin-stats" id="adminStats"></div><p class="small-muted">O painel nativo do Empostor oferece as funções completas de administração e marketplace.</p><a class="button button-light" href="https://eouser-br.duckdns.org:20991/admin" target="_blank" rel="noopener">Abrir Admin Panel completo do Empostor ↗</a></div>
@@ -151,6 +151,16 @@
           <h3>Banimentos ativos</h3><div id="adminBans" class="admin-list"></div>
           <form id="banForm" class="inline-admin-form"><input name="friendCode" placeholder="Friend Code para banir" maxlength="40" required><input name="reason" placeholder="Motivo (opcional)" maxlength="200"><input name="duration" placeholder="Duração (opcional)" maxlength="40"><button class="button button-danger" type="submit">Banir Friend Code</button></form>
         </div>
+        <div class="admin-pane hidden" id="admin-codes">
+          <h3>Códigos de sala por anfitrião</h3>
+          <p class="small-muted">O código será aplicado quando o Friend Code escolhido criar uma nova sala. Use 4 ou 6 letras.</p>
+          <form id="roomCodeForm" class="inline-admin-form">
+            <input name="friendCode" placeholder="Friend Code do anfitrião" maxlength="40" required>
+            <input name="roomCode" placeholder="CÓDIGO" maxlength="6" minlength="4" required>
+            <button class="button button-light" type="submit">Salvar código</button>
+          </form>
+          <div id="roomCodesList" class="admin-list"></div>
+        </div>
         <div class="admin-pane hidden" id="admin-server">
           <form id="broadcastForm" class="form-card compact"><label>Mensagem para todas as salas<textarea name="message" rows="2" maxlength="400" placeholder="Mensagem personalizada antes da reinicialização"></textarea></label><button class="button button-outline full" type="submit">Enviar mensagem</button><p class="form-feedback" id="broadcastFeedback"></p></form>
           <form id="gameMessageForm" class="form-card compact"><label>Código da sala<input name="gameCode" placeholder="ABCDEF" maxlength="12" required></label><label>Mensagem para essa sala<textarea name="message" rows="2" maxlength="400" required></textarea></label><button class="button button-outline full" type="submit">Enviar mensagem à sala</button><p class="form-feedback" id="gameMessageFeedback"></p></form>
@@ -162,6 +172,6 @@
 
   <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Comunidade independente.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js" defer></script>
+  <script src="assets/app.js?v=2.1" defer></script>
 </body>
 </html>
