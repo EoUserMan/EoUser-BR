@@ -231,7 +231,7 @@ printf '\nSite: https://eouserman.github.io/EoUser-BR/\n'
 printf 'API: https://eouser-br.duckdns.org:20991/siteapi/health\n'
 printf 'Admin nativo: https://eouser-br.duckdns.org:20991/admin\n'
 printf 'Plugin instalado em /opt/eouser-br/plugins/EoUserBRPlugin.dll\n'
-printf 'Comando privado no chat Empostor: #site\n'
+printf 'Comando privado no chat: /site (compatibilidade: #site)\\n'
 printf 'CC/verificados: salas destacadas em vermelho e agrupadas no topo.\n'
 printf 'Códigos personalizados: 4 ou 6 letras por Friend Code anfitrião.\n'
 if [[ -n "$GENERATED_ADMIN_PASSWORD" ]]; then
