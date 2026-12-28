@@ -368,6 +368,7 @@
         history.replaceState(null, "", url.pathname + url.hash);
         if (identity.owner) {
           $("admin").classList.remove("hidden");
+          $("ownerAdminNav")?.classList.remove("hidden");
           history.replaceState(null, "", "#admin");
           activateTab("admin");
           toast("Identidade do proprietário confirmada. Digite sua senha.");
@@ -383,6 +384,7 @@
       const info = getIdentityInfo();
       if (info && info.owner && getIdentityToken()) {
         $("admin").classList.remove("hidden");
+        $("ownerAdminNav")?.classList.remove("hidden");
         if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
       }
     }
