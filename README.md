@@ -39,6 +39,13 @@ curl -fsS https://eouser-br.duckdns.org:20991/siteapi/health
 journalctl -u eouser-br-site-api.service -n 60 --no-pager
 ```
 
+## Conta pessoal e coleção de códigos
+- O comando `/site` (e o alias `#site`) abre um ticket privado para conectar o navegador à conta identificada pelo Friend Code.
+- A aba **Minha conta** mostra partidas concluídas, status do perfil e a coleção dos 30 códigos personalizados, além de permitir alterar o nome de exibição no portal.
+- Uma partida é contada quando o evento de encerramento chega ao plugin após o jogo ter começado. Partidas interrompidas por reinicialização ou falha podem não ser contabilizadas.
+- Um código entra na coleção do anfitrião quando ele cria uma sala usando o código personalizado que foi atribuído a seu Friend Code no Admin Panel.
+- O catálogo tem as categorias Fácil, Médio, Difícil, Insano, Mega Insano, Ultra e ????.
+
 ## Proprietário e segurança
 O Friend Code de proprietário configurado é `closesense#5474`. O perfil é criado com selo verificado, CC e função owner no armazenamento do portal. O Friend Code é público e não é senha. O Admin Panel exige também a senha do Empostor; não é seguro conceder administração somente por digitar um Friend Code.
 
