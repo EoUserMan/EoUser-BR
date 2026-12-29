@@ -74,7 +74,7 @@ public sealed class SiteChatListener : IEventListener
             var link = $"{SiteIdentity.Website}?t={token}";
             await e.ClientPlayer.Client.DisconnectAsync(
                 DisconnectReason.Custom,
-                $"Para não mostrar o link no chat público, você foi desconectado. Abra: {link}");
+                $"Para não mostrar o link no chat público, você foi desconectado.\n<color=#55AAFF><link={link}>{link}</link></color>");
         }
         catch (Exception ex)
         {
