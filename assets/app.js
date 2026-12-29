@@ -128,7 +128,7 @@
           const name = esc(item.displayName || item.name || "Jogador");
           const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
           const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
-          return '<span class="room-cc-person">' + renderCcTagPills(item.tags) + creatorMark + verifiedMark + '<b>' + name + '</b></span>';
+          return '<span class="room-cc-person">' + renderCcTagPills(item.tags) + creatorMark + '<b>' + name + '</b>' + verifiedMark + '</span>';
         }).join('') + '</div>'
       : '';
     return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '">' +
@@ -209,7 +209,7 @@
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
       const badges = (p.verified ? badge("verified", p.verifyColor || "white") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
-      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + renderCcTagPills(p.tags) + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
     } catch (e) { box.textContent = e.message; }
   });
 
