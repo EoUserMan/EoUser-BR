@@ -73,11 +73,14 @@ internal sealed class BadgeOverlay : MonoBehaviour
                 if (!string.Equals(label.text, clean, StringComparison.Ordinal))
                     label.text = clean;
 
-                if (!_views.TryGetValue(id, out var view) || view.Label == null)
+                if (!_views.TryGetValue(id, out var view) || view.Label == null || view.Object == null)
                 {
                     view = CreateView(label, clean, darkCheck);
                     if (view != null)
+                    {
                         _views[id] = view;
+                        Plugin.Logger.LogInfo("[EoUser-BR] Verified Sprite attached to TMP surface: " + label.name);
+                    }
                 }
                 else
                 {
@@ -220,8 +223,9 @@ internal sealed class BadgeOverlay : MonoBehaviour
                 continue;
             }
 
-            if (!_seen.Contains(pair.Key) &&
-                !string.Equals(view.Label.text, view.CleanText, StringComparison.Ordinal))
+            if (view.Object == null ||
+                (!_seen.Contains(pair.Key) &&
+                 !string.Equals(view.Label.text, view.CleanText, StringComparison.Ordinal)))
             {
                 Destroy(view.Object);
                 remove.Add(pair.Key);
