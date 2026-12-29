@@ -157,7 +157,7 @@ app.MapGet("/rooms", async () =>
             {
                 if (node is not JsonObject game) continue;
                 if (game["isPublic"]?.GetValue<bool>() != true) continue;
-                var names = new List<string>();
+                var featuredPlayers = new List<JsonObject>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 void AddVerified(string? fc, string? visibleName)
@@ -166,10 +166,17 @@ app.MapGet("/rooms", async () =>
                     var profile = profiles.FirstOrDefault(p =>
                         string.Equals(p.FriendCode, fc, StringComparison.OrdinalIgnoreCase));
                     if (profile is null || (!profile.Verified && !profile.Creator)) return;
+
                     var display = string.IsNullOrWhiteSpace(profile.DisplayName)
                         ? (string.IsNullOrWhiteSpace(visibleName) ? fc.Split('#')[0] : visibleName)
                         : profile.DisplayName;
-                    names.Add(display);
+
+                    featuredPlayers.Add(new JsonObject
+                    {
+                        ["displayName"] = display,
+                        ["verified"] = profile.Verified,
+                        ["creator"] = profile.Creator
+                    });
                 }
 
                 AddVerified((string?)game["hostFriendCode"] ?? (string?)game["hostFc"],
@@ -181,11 +188,12 @@ app.MapGet("/rooms", async () =>
                         AddVerified((string?)player["friendCode"], (string?)player["name"]);
                 }
 
-                var badgeNames = new JsonArray();
-                foreach (var name in names) badgeNames.Add(name);
-                game["verifiedPlayers"] = badgeNames;
-                game["isFeatured"] = names.Count > 0;
-                decorated.Add((game, names.Count));
+                var badgePlayers = new JsonArray();
+                foreach (var player in featuredPlayers)
+                    badgePlayers.Add(player);
+                game["verifiedPlayers"] = badgePlayers;
+                game["isFeatured"] = featuredPlayers.Count > 0;
+                decorated.Add((game, featuredPlayers.Count));
             }
 
             var sorted = decorated
