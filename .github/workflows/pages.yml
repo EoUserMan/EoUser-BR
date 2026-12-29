@@ -18,6 +18,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Validate client verified badge integration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          server = Path("plugin/VerifiedBadgeListener.cs").read_text(encoding="utf-8")
+          client = Path("client/EoUserBRBadge/BadgeOverlay.cs").read_text(encoding="utf-8")
+          plugin = Path("client/EoUserBRBadge/Plugin.cs").read_text(encoding="utf-8")
+          project = Path("client/EoUserBRBadge/EoUserBRBadge.csproj")
+
+          for marker in (r"\u2063", r"\u2064"):
+              assert marker in server, f"server marker missing: {marker}"
+              assert marker in client, f"client marker missing: {marker}"
+
+          assert "BadgeOverlay" in plugin, "client plugin does not register BadgeOverlay"
+          ET.parse(project)
+          print("Client badge project and server/client marker contract OK.")
+          PY
       - name: Validate VPS installer
         run: bash -n vps/install.sh
       - name: Build site API
