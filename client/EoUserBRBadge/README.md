@@ -1,6 +1,6 @@
 # EoUser-BR Verified Badge — client mod
 
-This is the client-side renderer for the EoUser-BR verified badge. It is separate from the Empostor server plugin in /plugin.
+This is the client-side renderer for the EoUser-BR verified badge. It is separate from the Empostor server plugin in /plugin. The badge texture generator now uses the same 96×96 drawing algorithm as CriCri Mods' public `SpriteDoSelo` implementation, adapted for EoUser-BR.
 
 ## What it does
 
