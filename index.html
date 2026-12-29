@@ -7,7 +7,7 @@
   <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
   <title>EoUser-BR — Região oficial</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=3.2">
+  <link rel="stylesheet" href="assets/style.css?v=3.3">
 </head>
 <body>
   <header class="site-header">
@@ -129,7 +129,7 @@
         <div class="account-summary">
           <div>
             <div class="eyebrow">CONTA CONECTADA</div>
-            <h3 id="accountDisplayName">Jogador</h3>
+            <div class="account-name-line"><h3 id="accountDisplayName">Jogador</h3><span id="accountDisplayTags"></span></div>
             <p id="accountFriendCode" class="profile-fc"></p>
             <div id="accountBadges" class="profile-badges"></div>
           </div>
@@ -145,8 +145,9 @@
           <button class="button button-light" type="submit">Salvar nome</button>
           <p class="form-feedback" id="accountProfileFeedback" role="status"></p>
         </form>
+        <div class="account-last-reward" id="accountLastReward">Finalize uma partida na região para participar do sorteio de códigos.</div>
         <div class="account-collection-heading">
-          <div><div class="eyebrow">COLEÇÃO PESSOAL</div><h3>Códigos personalizados</h3><p>Os códigos entram na sua coleção quando você cria uma sala com um código especial atribuído à sua conta.</p></div>
+          <div><div class="eyebrow">COLEÇÃO PESSOAL</div><h3>Códigos personalizados</h3><p>Ao terminar uma partida, você recebe um sorteio por categoria. Códigos configurados pelo Admin também continuam podendo ser coletados.</p></div>
           <span class="status-pill muted">30 CÓDIGOS</span>
         </div>
         <div id="accountCodeCollection" class="account-code-grid"><div class="empty-state">Carregando coleção…</div></div>
@@ -201,10 +202,11 @@
               <input type="hidden" name="tagId" id="ccTagId">
               <label>Friend Code do jogador<input id="ccTagFriendCode" name="friendCode" maxlength="40" placeholder="Jogador#1234" required></label>
               <label>Texto da tag<input id="ccTagName" name="name" maxlength="20" minlength="2" placeholder="Ex.: Verificado" required></label>
-              <label>Cor
-                <select id="ccTagColor" name="color">
-                  <option value="mint">Verde menta</option><option value="white">Branco</option><option value="red">Vermelho</option><option value="blue">Azul</option><option value="purple">Roxo</option><option value="yellow">Amarelo</option><option value="orange">Laranja</option>
-                </select>
+              <label>Cor principal
+                <select id="ccTagColor" name="color"><option value="mint">Verde menta</option><option value="white">Branco</option><option value="red">Vermelho</option><option value="blue">Azul</option><option value="purple">Roxo</option><option value="yellow">Amarelo</option><option value="orange">Laranja</option><option value="pink">Rosa</option><option value="cyan">Ciano</option><option value="lime">Lima</option><option value="teal">Verde azulado</option><option value="indigo">Índigo</option><option value="magenta">Magenta</option><option value="gold">Dourado</option><option value="gray">Cinza</option><option value="black">Preto</option><option value="coral">Coral</option><option value="sky">Azul céu</option></select>
+              </label>
+              <label>Segunda cor
+                <select id="ccTagColor2" name="color2"><option value="null" selected>Null (sem segunda cor)</option><option value="mint">Verde menta</option><option value="white">Branco</option><option value="red">Vermelho</option><option value="blue">Azul</option><option value="purple">Roxo</option><option value="yellow">Amarelo</option><option value="orange">Laranja</option><option value="pink">Rosa</option><option value="cyan">Ciano</option><option value="lime">Lima</option><option value="teal">Verde azulado</option><option value="indigo">Índigo</option><option value="magenta">Magenta</option><option value="gold">Dourado</option><option value="gray">Cinza</option><option value="black">Preto</option><option value="coral">Coral</option><option value="sky">Azul céu</option></select>
               </label>
               <button class="button button-light" id="ccTagSave" type="submit">Salvar tag</button>
               <button class="button button-outline hidden" id="ccTagCancel" type="button">Cancelar edição</button>
@@ -303,6 +305,6 @@
   <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Projeto independente da comunidade, não afiliado à Innersloth.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-  <script src="assets/app.js?v=3.4" defer></script>
+  <script src="assets/app.js?v=3.5" defer></script>
 </body>
 </html>
