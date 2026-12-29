@@ -175,20 +175,23 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
     if(remaining<=0) showNotification();
     else timer=setTimeout(showNotification,remaining);
   }
-  function openGame() {
-    if(mode==="notification"&&("Notification" in window)&&Notification.permission==="granted") scheduleNotification();
-    else if(mode==="notification") setStatus("Abrindo o jogo. Para receber o aviso, permita as notificações antes.","error");
-    else setStatus("Abrindo o Among Us. Depois volte a esta página para adicionar a região.","success");
+  function openGame(message) {
+    setStatus(message,"success");
     location.href=gameLink;
   }
 
   $("notifyMode").addEventListener("click",()=>selectMode("notification"));
   $("quietMode").addEventListener("click",()=>selectMode("quiet"));
   $("allowNotifications").addEventListener("click",allowNotifications);
-  $("launchWithNotification").addEventListener("click",()=>{mode="notification";openGame();});
-  $("addWithNotification").addEventListener("click",()=>{mode="notification";openGame();});
-  $("launchWithoutNotification").addEventListener("click",()=>{mode="quiet";openGame();});
-  $("addWithoutNotification").addEventListener("click",()=>{mode="quiet";openGame();});
+  $("launchWithNotification").addEventListener("click",()=>{
+    mode="notification";
+    if(("Notification" in window)&&Notification.permission==="granted") scheduleNotification();
+    else setStatus("Abrindo o jogo. Para receber o aviso, permita as notificações antes.","error");
+    location.href=gameLink;
+  });
+  $("addWithNotification").addEventListener("click",()=>openGame("Abrindo Among Us para concluir a adição da região."));
+  $("launchWithoutNotification").addEventListener("click",()=>{mode="quiet";openGame("Abrindo o Among Us. Depois volte a esta página para adicionar a região.");});
+  $("addWithoutNotification").addEventListener("click",()=>{mode="quiet";openGame("Abrindo Among Us para concluir a adição da região.");});
   $("resendNotification").addEventListener("click",scheduleNotification);
   $("year").textContent=new Date().getFullYear();
 
