@@ -257,6 +257,7 @@
       $("accountFriendCode").textContent = account.friendCode || "";
       $("accountMatches").textContent = account.matchesPlayed ?? 0;
       const collected = new Set((account.collectedCodes || []).map(code => String(code).toUpperCase()));
+      const activeRoomCode = String(account.activeRoomCode || "").toUpperCase();
       $("accountCodeCount").textContent = collected.size + " / 30";
       $("accountRole").textContent = account.role === "owner" ? "Proprietário" : account.creator ? "CC" : account.verified ? "Verificado" : "Jogador";
       $("accountBadges").innerHTML =
@@ -276,9 +277,13 @@
           ' / ' + codes.length + ' · ' + esc(chance) + '% por partida</span></div><div class="account-code-items">' +
           codes.map(item => {
             const owned = collected.has(String(item.code).toUpperCase());
+            const code = String(item.code || "").toUpperCase();
+            const action = !owned ? "" : code === activeRoomCode
+              ? '<span class="account-code-active">EM USO NAS SUAS SALAS</span>'
+              : '<button class="button button-outline small" type="button" data-use-room-code="' + esc(code) + '">Usar nas minhas salas</button>';
             return '<article class="account-code-card ' + (owned ? 'collected' : 'locked') + '">' +
               '<div class="account-code-state">' + (owned ? '✓ COLETADO' : 'NÃO COLETADO') + '</div>' +
-              '<b>' + esc(item.name) + '</b><strong>' + esc(item.code) + '</strong></article>';
+              '<b>' + esc(item.name) + '</b><strong>' + esc(code) + '</strong>' + action + '</article>';
           }).join("") + '</div></section>';
       }).join("") || '<div class="empty-state">O catálogo de códigos ainda não foi carregado.</div>';
       const lastReward = account.lastCodeReward;
@@ -293,6 +298,25 @@
     }
   }
 
+
+  $("accountCodeCollection")?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-use-room-code]");
+    if (!button) return;
+    const roomCode = button.dataset.useRoomCode || "";
+    button.disabled = true;
+    try {
+      await accountRequest("/account/room-code", {
+        method:"POST",
+        body:JSON.stringify({ roomCode })
+      });
+      await loadAccount();
+      toast("Código " + roomCode + " ativado. Ele será usado nas próximas salas que você criar.");
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   let ccPanelLoading = false;
   async function loadCcPanel() {
