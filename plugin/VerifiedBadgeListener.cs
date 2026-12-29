@@ -6,16 +6,14 @@ using Microsoft.Extensions.Logging;
 namespace EoUserBRPlugin;
 
 /// <summary>
-/// Looks up the player's verified status and adds an invisible client-mod marker
-/// to the replicated player name. The client replaces that marker with a Unity Sprite.
+/// Adds a text-based verified mark to the replicated player name.
+/// This path does not require the EoUserBRBadge client DLL.
 /// </summary>
 public sealed class VerifiedBadgeListener : IEventListener
 {
-    // Marker contract shared with client/EoUserBRBadge/BadgeOverlay.cs.
-    // U+2063 = normal white check; U+2064 = dark check for a White player.
-    private const string WhiteCheckMarker = "\u2063";
-    private const string DarkCheckMarker = "\u2064";
-    private const string OldUnicodeBadge = "✓\u20DD";
+    // U+2713 CHECK MARK + U+20DD COMBINING ENCLOSING CIRCLE.
+    // The stock game's font decides whether the enclosing circle is rendered.
+    private const string TextBadge = " ✓\u20DD";
 
     private static readonly HttpClient Http = new()
     {
@@ -52,42 +50,36 @@ public sealed class VerifiedBadgeListener : IEventListener
             if (string.IsNullOrWhiteSpace(currentName))
                 return;
 
-            // Remove a marker left by an older session before deciding what to apply.
+            // Remove both the previous invisible markers and this visible mark,
+            // so reconnects never stack duplicate badges.
             var cleanName = currentName
-                .Replace(WhiteCheckMarker, string.Empty, StringComparison.Ordinal)
-                .Replace(DarkCheckMarker, string.Empty, StringComparison.Ordinal)
-                .Replace(OldUnicodeBadge, string.Empty, StringComparison.Ordinal)
-                .TrimStart();
+                .Replace("\u2063", string.Empty, StringComparison.Ordinal)
+                .Replace("\u2064", string.Empty, StringComparison.Ordinal)
+                .Replace(TextBadge, string.Empty, StringComparison.Ordinal)
+                .Trim();
 
             if (string.IsNullOrWhiteSpace(cleanName))
                 return;
 
-            if (profile?.Verified != true)
+            var desiredName = profile?.Verified == true
+                ? cleanName + TextBadge
+                : cleanName;
+
+            if (!string.Equals(currentName, desiredName, StringComparison.Ordinal))
+                await e.PlayerControl.SetNameAsync(desiredName);
+
+            if (profile?.Verified == true)
             {
-                if (!string.Equals(currentName, cleanName, StringComparison.Ordinal))
-                    await e.PlayerControl.SetNameAsync(cleanName);
-                return;
+                _logger.LogInformation(
+                    "[EoUser-BR] Text verification mark applied for {FriendCode}.",
+                    friendCode);
             }
-
-            // White player -> dark check. Black and every other color -> white check.
-            var colorName = playerInfo.CurrentOutfit.Color.ToString();
-            var marker = string.Equals(colorName, "White", StringComparison.OrdinalIgnoreCase)
-                ? DarkCheckMarker
-                : WhiteCheckMarker;
-
-            // The marker is invisible. EoUserBRBadge removes it locally and draws the actual Sprite.
-            await e.PlayerControl.SetNameAsync(marker + cleanName);
-
-            _logger.LogInformation(
-                "[EoUser-BR] Verified badge marker applied for {FriendCode}; darkCheck={DarkCheck}.",
-                friendCode,
-                marker == DarkCheckMarker);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
                 ex,
-                "[EoUser-BR] Could not apply verified badge marker for {FriendCode}.",
+                "[EoUser-BR] Could not apply verified mark for {FriendCode}.",
                 friendCode);
         }
     }
