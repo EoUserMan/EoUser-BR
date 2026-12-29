@@ -83,8 +83,8 @@ app.MapPost("/internal/matches/complete", async (SignedMatchInput input) =>
     if (!VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
         return Results.Unauthorized();
 
-    await store.RecordMatchAsync(friendCode, matchId, gameCode);
-    return Results.Ok(new { ok = true });
+    var reward = await store.RecordMatchAsync(friendCode, matchId, gameCode);
+    return Results.Ok(new { ok = true, reward, codeCategoryChances = CustomRoomCodes.Chances });
 });
 
 app.MapPost("/internal/codes/collect", async (SignedCodeCollectionInput input) =>
@@ -197,7 +197,7 @@ app.MapGet("/rooms", async () =>
                         : profile.DisplayName;
                     var tags = new JsonArray();
                     foreach (var tag in profile.Tags)
-                        tags.Add(new JsonObject { ["name"] = tag.Name, ["color"] = tag.Color });
+                        tags.Add(new JsonObject { ["name"] = tag.Name, ["color"] = tag.Color, ["color2"] = tag.Color2 });
 
                     featuredPlayers.Add(new JsonObject
                     {
@@ -208,13 +208,20 @@ app.MapGet("/rooms", async () =>
                     });
                 }
 
-                AddVerified((string?)game["hostFriendCode"] ?? (string?)game["hostFc"],
-                    (string?)game["host"]);
+                AddVerified(JsonRead.String(game, "hostFriendCode", "hostFc", "host_friend_code"),
+                    JsonRead.String(game, "host", "hostName", "host_name"));
 
                 if (game["players"] is JsonArray players)
                 {
                     foreach (var player in players.OfType<JsonObject>())
-                        AddVerified((string?)player["friendCode"], (string?)player["name"]);
+                    {
+                        var client = player["client"] as JsonObject;
+                        var friendCode = JsonRead.String(player, "friendCode", "friendcode", "friend_code")
+                            ?? (client is null ? null : JsonRead.String(client, "friendCode", "friendcode", "friend_code"));
+                        var playerName = JsonRead.String(player, "name", "playerName", "player_name")
+                            ?? (client is null ? null : JsonRead.String(client, "name", "playerName", "player_name"));
+                        AddVerified(friendCode, playerName);
+                    }
                 }
 
                 var badgePlayers = new JsonArray();
@@ -271,7 +278,12 @@ app.MapGet("/account", async (HttpContext context) =>
         verified = isOwner || profile?.Verified == true,
         creator = isOwner || profile?.Creator == true,
         role = isOwner ? "owner" : (profile?.Role ?? "player"),
-        lastPlayedAt = stats.LastPlayedAt
+        tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()
+            ?? Array.Empty<CcPublicTag>(),
+        lastPlayedAt = stats.LastPlayedAt,
+        lastCodeReward = stats.RecentCodeRewards.OrderByDescending(reward => reward.AwardedAt).FirstOrDefault(),
+        recentCodeRewards = stats.RecentCodeRewards.OrderByDescending(reward => reward.AwardedAt).Take(5).ToArray(),
+        codeCategoryChances = CustomRoomCodes.Chances
     });
 });
 
@@ -361,17 +373,21 @@ app.MapPost("/cc/tags", async (HttpContext context, CcTagInput input) =>
     var target = (input.FriendCode ?? "").Trim();
     var name = (input.Name ?? "").Trim();
     var color = (input.Color ?? "mint").Trim().ToLowerInvariant();
+    string? color2 = (input.Color2 ?? "null").Trim().ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(color2) || color2 == "null") color2 = null;
     var tagId = (input.TagId ?? "").Trim();
-    var colors = new[] { "mint", "white", "red", "blue", "purple", "yellow", "orange" };
+    var colors = new[] { "mint", "white", "red", "blue", "purple", "yellow", "orange", "pink", "cyan", "lime", "teal", "indigo", "magenta", "gold", "gray", "black", "coral", "sky" };
     if (!FriendCode.IsValid(target)) return Results.BadRequest(new { error = "Friend Code inválido." });
     if (name.Length is < 2 or > 20 || name.Any(ch => !(char.IsLetterOrDigit(ch) || ch is ' ' or '_' or '-')))
         return Results.BadRequest(new { error = "A tag deve ter de 2 a 20 caracteres: letras, números, espaço, _ ou -." });
-    if (!colors.Contains(color, StringComparer.Ordinal)) return Results.BadRequest(new { error = "Escolha uma cor disponível." });
+    if (!colors.Contains(color, StringComparer.Ordinal) ||
+        (color2 is not null && !colors.Contains(color2, StringComparer.Ordinal)))
+        return Results.BadRequest(new { error = "Escolha uma ou duas cores disponíveis." });
     if (tagId.Length > 40) return Results.BadRequest(new { error = "Identificador de tag inválido." });
 
     var actorProfile = await store.FindProfileAsync(identity.FriendCode);
     var actorName = string.IsNullOrWhiteSpace(actorProfile?.DisplayName) ? identity.FriendCode.Split('#')[0] : actorProfile.DisplayName;
-    var result = await store.UpsertCcTagAsync(identity.FriendCode, actorName, target, name, color, tagId);
+    var result = await store.UpsertCcTagAsync(identity.FriendCode, actorName, target, name, color, color2, tagId);
     return result switch
     {
         "forbidden" => Results.StatusCode(403),
@@ -701,11 +717,12 @@ internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
 internal sealed record RoomCodeInput(string FriendCode, string RoomCode);
 internal sealed record RoomCodeDeleteInput(string FriendCode);
 internal sealed record CcRequestInput(string? FriendCode, string? DisplayName, string? ChannelUrl, string? Description);
-internal sealed record CcTagInput(string? FriendCode, string? Name, string? Color, string? TagId);
+internal sealed record CcTagInput(string? FriendCode, string? Name, string? Color, string? Color2, string? TagId);
 internal sealed record CcTagDeleteInput(string? FriendCode, string? TagId);
-internal sealed record CcPublicTag(string Name, string Color);
+internal sealed record CcPublicTag(string Name, string Color, string? Color2);
 internal sealed record CcPlayerSearchResult(string FriendCode, string DisplayName, bool Verified, bool Creator, string Role, IReadOnlyList<CcPublicTag> Tags);
-internal sealed record CcManagedTag(string Id, string FriendCode, string DisplayName, string Name, string Color, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+internal sealed record CcManagedTag(string Id, string FriendCode, string DisplayName, string Name, string Color, string? Color2, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+internal sealed record MatchCodeReward(string MatchId, string Code, string Name, string Category, int ChancePercent, DateTimeOffset AwardedAt);
 internal sealed record CcAuditView(string Id, string Action, string FriendCode, string TagName, DateTimeOffset At);
 internal sealed record ProfileStatusInput(string FriendCode, string Field, bool Enabled);
 internal sealed record BroadcastInput(string Message);
@@ -718,6 +735,7 @@ internal sealed record PublicGameInput(string GameCode, bool IsPublic);
 internal sealed record RestartInput(string? Message);
 
 internal sealed record RoomCodeDefinition(string Code, string Name, string Category, int Tier);
+internal sealed record RoomCodeChance(string Category, int ChancePercent);
 
 internal static class CustomRoomCodes
 {
@@ -761,6 +779,45 @@ internal static class CustomRoomCodes
         new RoomCodeDefinition("VOID", "Void", "????", 7)
     };
 
+    public static readonly IReadOnlyList<RoomCodeChance> Chances = new[]
+    {
+        new RoomCodeChance("Fácil", 40),
+        new RoomCodeChance("Médio", 25),
+        new RoomCodeChance("Difícil", 15),
+        new RoomCodeChance("Insano", 10),
+        new RoomCodeChance("Mega Insano", 6),
+        new RoomCodeChance("Ultra", 3),
+        new RoomCodeChance("????", 1)
+    };
+
+    public static MatchCodeReward? RollReward(string matchId, IReadOnlyCollection<string> collectedCodes)
+    {
+        var available = All.GroupBy(item => item.Category)
+            .Select(group => new
+            {
+                Category = group.Key,
+                ChancePercent = Chances.First(item => item.Category == group.Key).ChancePercent,
+                Codes = group.Where(item => !collectedCodes.Contains(item.Code, StringComparer.OrdinalIgnoreCase)).ToList()
+            })
+            .Where(group => group.Codes.Count > 0 && group.ChancePercent > 0)
+            .ToList();
+
+        var totalChance = available.Sum(group => group.ChancePercent);
+        if (totalChance <= 0) return null;
+        var roll = RandomNumberGenerator.GetInt32(totalChance);
+        foreach (var group in available)
+        {
+            if (roll < group.ChancePercent)
+            {
+                var code = group.Codes[RandomNumberGenerator.GetInt32(group.Codes.Count)];
+                return new MatchCodeReward(matchId, code.Code, code.Name, code.Category,
+                    group.ChancePercent, DateTimeOffset.UtcNow);
+            }
+            roll -= group.ChancePercent;
+        }
+        return null;
+    }
+
     public static bool Contains(string code) =>
         All.Any(item => string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase));
 }
@@ -778,6 +835,18 @@ internal static class FriendCode
 
 internal static class JsonRead
 {
+    public static string? String(JsonObject root, params string[] names)
+    {
+        foreach (var pair in root)
+        {
+            if (!names.Contains(pair.Key, StringComparer.OrdinalIgnoreCase) || pair.Value is null)
+                continue;
+            try { return pair.Value.GetValue<string>(); }
+            catch { return pair.Value.ToString(); }
+        }
+        return null;
+    }
+
     public static int? Int(JsonElement root, params string[] names)
     {
         foreach (var name in names)
@@ -813,6 +882,7 @@ internal sealed class SiteAccount
     public int MatchesPlayed { get; set; }
     public List<string> MatchIds { get; set; } = new();
     public List<string> CollectedCodes { get; set; } = new();
+    public List<MatchCodeReward> RecentCodeRewards { get; set; } = new();
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastPlayedAt { get; set; }
 }
@@ -835,6 +905,7 @@ internal sealed class ProfileTag
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     public string Color { get; set; } = "mint";
+    public string? Color2 { get; set; }
     public string CreatedBy { get; set; } = "";
     public string CreatedByName { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -945,7 +1016,7 @@ internal sealed class SiteStore
         finally { _gate.Release(); }
     }
 
-    public async Task RecordMatchAsync(string friendCode, string matchId, string gameCode)
+    public async Task<MatchCodeReward?> RecordMatchAsync(string friendCode, string matchId, string gameCode)
     {
         await _gate.WaitAsync();
         try
@@ -958,13 +1029,29 @@ internal sealed class SiteStore
                 account = new SiteAccount { FriendCode = friendCode, DisplayName = friendCode.Split('#')[0] };
                 accounts.Add(account);
             }
+
+            account.MatchIds ??= new List<string>();
+            account.CollectedCodes ??= new List<string>();
+            account.RecentCodeRewards ??= new List<MatchCodeReward>();
             if (account.MatchIds.Contains(matchId, StringComparer.Ordinal))
-                return;
+                return account.RecentCodeRewards.FirstOrDefault(reward =>
+                    string.Equals(reward.MatchId, matchId, StringComparison.Ordinal));
 
             account.MatchIds.Add(matchId);
             account.MatchesPlayed = account.MatchIds.Count;
             account.LastPlayedAt = DateTimeOffset.UtcNow;
+
+            var reward = CustomRoomCodes.RollReward(matchId, account.CollectedCodes);
+            if (reward is not null)
+            {
+                account.CollectedCodes.Add(reward.Code);
+                account.RecentCodeRewards.Add(reward);
+                if (account.RecentCodeRewards.Count > 25)
+                    account.RecentCodeRewards.RemoveRange(0, account.RecentCodeRewards.Count - 25);
+            }
+
             await WriteListAsync(_accountsPath, accounts);
+            return reward;
         }
         finally { _gate.Release(); }
     }
@@ -1040,7 +1127,7 @@ internal sealed class SiteStore
                     .Where(tag => string.Equals(tag.CreatedBy, creatorFriendCode, StringComparison.OrdinalIgnoreCase))
                     .Select(tag => new CcManagedTag(tag.Id, profile.FriendCode,
                         string.IsNullOrWhiteSpace(profile.DisplayName) ? profile.FriendCode.Split('#')[0] : profile.DisplayName,
-                        tag.Name, tag.Color, tag.CreatedAt, tag.UpdatedAt)))
+                        tag.Name, tag.Color, tag.Color2, tag.CreatedAt, tag.UpdatedAt)))
                 .OrderByDescending(tag => tag.UpdatedAt).ToList();
         }
         finally { _gate.Release(); }
@@ -1076,7 +1163,7 @@ internal sealed class SiteStore
                 if (!profile.FriendCode.Contains(query, StringComparison.OrdinalIgnoreCase) &&
                     !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
                 results.Add(new CcPlayerSearchResult(profile.FriendCode, displayName, profile.Verified, profile.Creator,
-                    profile.Role, profile.Tags.Select(tag => new CcPublicTag(tag.Name, tag.Color)).ToArray()));
+                    profile.Role, profile.Tags.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()));
             }
             foreach (var account in accounts)
             {
@@ -1092,7 +1179,7 @@ internal sealed class SiteStore
     }
 
     public async Task<string> UpsertCcTagAsync(string creatorFriendCode, string creatorName, string targetFriendCode,
-        string name, string color, string tagId)
+        string name, string color, string? color2, string tagId)
     {
         await _gate.WaitAsync();
         try
@@ -1124,12 +1211,12 @@ internal sealed class SiteStore
             var action = existing is null ? "created" : "updated";
             if (existing is null)
             {
-                existing = new ProfileTag { Name = name, Color = color, CreatedBy = creatorFriendCode, CreatedByName = creatorName, CreatedAt = now, UpdatedAt = now };
+                existing = new ProfileTag { Name = name, Color = color, Color2 = color2, CreatedBy = creatorFriendCode, CreatedByName = creatorName, CreatedAt = now, UpdatedAt = now };
                 profile.Tags.Add(existing);
             }
             else
             {
-                existing.Name = name; existing.Color = color; existing.CreatedByName = creatorName; existing.UpdatedAt = now;
+                existing.Name = name; existing.Color = color; existing.Color2 = color2; existing.CreatedByName = creatorName; existing.UpdatedAt = now;
             }
             await WriteListAsync(_profilesPath, profiles);
             await AppendCcAuditLockedAsync(new CcAuditEntry { CreatorFriendCode = creatorFriendCode, TargetFriendCode = targetFriendCode, Action = action, TagName = name, At = now });
