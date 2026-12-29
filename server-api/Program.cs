@@ -283,7 +283,8 @@ app.MapGet("/account", async (HttpContext context) =>
         lastPlayedAt = stats.LastPlayedAt,
         lastCodeReward = stats.RecentCodeRewards.OrderByDescending(reward => reward.AwardedAt).FirstOrDefault(),
         recentCodeRewards = stats.RecentCodeRewards.OrderByDescending(reward => reward.AwardedAt).Take(5).ToArray(),
-        codeCategoryChances = CustomRoomCodes.Chances
+        codeCategoryChances = CustomRoomCodes.Chances,
+        activeRoomCode = await store.GetAssignedRoomCodeAsync(identity.FriendCode)
     });
 });
 
@@ -299,6 +300,26 @@ app.MapPost("/account/profile", async (HttpContext context, AccountProfileInput 
 
     await store.SetAccountDisplayNameAsync(identity.FriendCode, displayName);
     return Results.Ok(new { ok = true, displayName });
+});
+
+app.MapPost("/account/room-code", async (HttpContext context, AccountRoomCodeInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var code = (input.RoomCode ?? "").Trim().ToUpperInvariant();
+    if (!CustomRoomCodes.Contains(code))
+        return Results.BadRequest(new { error = "Escolha um código do catálogo." });
+
+    var account = await store.GetAccountAsync(identity.FriendCode);
+    if (!account.CollectedCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
+        return Results.Json(new { error = "Você ainda não desbloqueou esse código." }, statusCode: 403);
+
+    var result = await store.UpsertRoomCodeAsync(identity.FriendCode, code);
+    if (result == "duplicate")
+        return Results.Conflict(new { error = "Esse código já está sendo usado por outro anfitrião. Escolha outro que você desbloqueou." });
+
+    return Results.Ok(new { ok = true, roomCode = code });
 });
 
 app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
@@ -711,6 +732,7 @@ internal sealed record SiteIdentitySession(string FriendCode, DateTimeOffset Exp
 internal sealed record TicketInput(string Token, string FriendCode, long ExpiresAt, string Signature);
 internal sealed record TicketExchangeInput(string Ticket);
 internal sealed record AccountProfileInput(string? DisplayName);
+internal sealed record AccountRoomCodeInput(string? RoomCode);
 internal sealed record SignedMatchInput(string FriendCode, string MatchId, string GameCode, long Timestamp, string Signature);
 internal sealed record SignedCodeCollectionInput(string FriendCode, string Code, long Timestamp, string Signature);
 internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
@@ -975,6 +997,18 @@ internal sealed class SiteStore
     {
         await _gate.WaitAsync();
         try { return await ReadListAsync<RoomCodeMapping>(_roomCodesPath); }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<string?> GetAssignedRoomCodeAsync(string friendCode)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var mappings = await ReadListAsync<RoomCodeMapping>(_roomCodesPath);
+            return mappings.FirstOrDefault(mapping =>
+                string.Equals(mapping.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase))?.RoomCode;
+        }
         finally { _gate.Release(); }
     }
 
