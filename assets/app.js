@@ -263,6 +263,136 @@
     }
   }
 
+
+  let ccPanelLoading = false;
+  async function loadCcPanel() {
+    const info = getIdentityInfo();
+    const denied = $("ccAccessDenied"), dashboard = $("ccDashboard");
+    if (!denied || !dashboard) return;
+    const allowed = !!(info && (info.creator || info.owner || info.role === "owner"));
+    if (!allowed) {
+      denied.classList.remove("hidden");
+      dashboard.classList.add("hidden");
+      return;
+    }
+    if (ccPanelLoading) return;
+    ccPanelLoading = true;
+    denied.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+    try {
+      const data = await accountRequest("/cc/dashboard");
+      const managed = Array.isArray(data.managedTags) ? data.managedTags : [];
+      const history = Array.isArray(data.history) ? data.history : [];
+      $("ccDisplayName").textContent = data.displayName || "Criador";
+      $("ccFriendCode").textContent = data.friendCode || "";
+      $("ccManagedCount").textContent = managed.length;
+      $("ccPlayerCount").textContent = new Set(managed.map(item => item.friendCode)).size;
+      $("ccHistoryCount").textContent = history.length;
+      $("ccManagedTags").innerHTML = managed.length ? managed.map(item => {
+        const color = ["mint","white","red","blue","purple","yellow","orange"].includes(item.color) ? item.color : "mint";
+        return '<div class="admin-row"><div><span class="cc-player-tag ' + color + '">[' + esc(item.name) + ']</span><p>' + esc(item.displayName || "Jogador") + ' · ' + esc(item.friendCode) + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-cc-edit-id="' + esc(item.id) + '" data-cc-edit-fc="' + esc(item.friendCode) + '" data-cc-edit-name="' + esc(item.name) + '" data-cc-edit-color="' + color + '">Editar</button><button class="button button-danger small" data-cc-delete-id="' + esc(item.id) + '" data-cc-delete-fc="' + esc(item.friendCode) + '">Remover</button></div></div>';
+      }).join("") : '<div class="empty-state">Você ainda não criou nenhuma tag.</div>';
+      const actionLabels = { created:"Criou", updated:"Editou", removed:"Removeu" };
+      $("ccAuditHistory").innerHTML = history.length ? history.map(item => {
+        const date = item.at ? new Date(item.at).toLocaleString("pt-BR") : "Data indisponível";
+        return '<div class="cc-history-row"><div><b>' + esc(actionLabels[item.action] || item.action) + ' [' + esc(item.tagName) + ']</b><p>Jogador: ' + esc(item.friendCode) + '</p></div><span class="cc-history-time">' + esc(date) + '</span></div>';
+      }).join("") : '<div class="empty-state">Nenhuma alteração registrada ainda.</div>';
+    } catch (e) {
+      denied.classList.remove("hidden");
+      denied.innerHTML = '<b>Não foi possível abrir o Painel CC</b><p>' + esc(e.message) + '</p><p>Confirme se o perfil está aprovado como CC e entre novamente usando /site no jogo.</p>';
+      dashboard.classList.add("hidden");
+    } finally { ccPanelLoading = false; }
+  }
+
+  $("ccPlayerSearchForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const query = $("ccPlayerQuery").value.trim();
+    const results = $("ccPlayerResults");
+    results.innerHTML = '<div class="empty-state">Pesquisando jogadores…</div>';
+    try {
+      const data = await accountRequest("/cc/players?q=" + encodeURIComponent(query));
+      const players = Array.isArray(data) ? data : [];
+      results.innerHTML = players.length ? players.map(player =>
+        '<div class="cc-player-result"><div><b>' + esc(player.displayName || player.friendCode) + '</b><p>' + esc(player.friendCode) + ' · ' + (player.verified ? "Verificado" : "Sem verificação") + (player.creator ? " · CC" : "") + '</p>' + renderCcTagPills(player.tags) + '</div><button class="button button-outline small" type="button" data-cc-use-fc="' + esc(player.friendCode) + '">Selecionar jogador</button></div>'
+      ).join("") : '<div class="empty-state">Nenhum jogador encontrado. Confira o Friend Code.</div>';
+    } catch (e) { results.innerHTML = '<div class="empty-state">' + esc(e.message) + '</div>'; }
+  });
+
+  function resetCcTagForm() {
+    $("ccTagForm")?.reset();
+    $("ccTagId").value = "";
+    $("ccTagFormTitle").textContent = "Criar etiqueta";
+    $("ccTagSave").textContent = "Salvar tag";
+    $("ccTagCancel").classList.add("hidden");
+    updateCcTagPreview();
+  }
+  function updateCcTagPreview() {
+    const name = $("ccTagName")?.value.trim() || "TAG";
+    const color = $("ccTagColor")?.value || "mint";
+    const preview = $("ccTagPreview");
+    if (!preview) return;
+    preview.className = "cc-tag-preview " + color;
+    preview.textContent = "[" + name + "]";
+  }
+  $("ccTagName")?.addEventListener("input", updateCcTagPreview);
+  $("ccTagColor")?.addEventListener("change", updateCcTagPreview);
+  $("ccTagCancel")?.addEventListener("click", resetCcTagForm);
+  $("ccTagForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = {
+      friendCode:String(form.get("friendCode") || "").trim(),
+      name:String(form.get("name") || "").trim(),
+      color:String(form.get("color") || "mint"),
+      tagId:String(form.get("tagId") || "")
+    };
+    if (!fcValid(body.friendCode)) return toast("Friend Code inválido.");
+    const button = $("ccTagSave");
+    button.disabled = true;
+    try {
+      await accountRequest("/cc/tags", { method:"POST", body:JSON.stringify(body) });
+      resetCcTagForm();
+      await loadCcPanel();
+      toast("Tag salva no perfil do jogador.");
+    } catch (e) { toast(e.message); }
+    finally { button.disabled = false; }
+  });
+
+  $("ccDashboard")?.addEventListener("click", async event => {
+    const use = event.target.closest("[data-cc-use-fc]");
+    const edit = event.target.closest("[data-cc-edit-id]");
+    const remove = event.target.closest("[data-cc-delete-id]");
+    if (use) {
+      $("ccTagFriendCode").value = use.dataset.ccUseFc || "";
+      $("ccTagFriendCode").focus();
+      $("ccTagName").focus();
+      toast("Jogador selecionado.");
+      return;
+    }
+    if (edit) {
+      $("ccTagId").value = edit.dataset.ccEditId || "";
+      $("ccTagFriendCode").value = edit.dataset.ccEditFc || "";
+      $("ccTagName").value = edit.dataset.ccEditName || "";
+      $("ccTagColor").value = edit.dataset.ccEditColor || "mint";
+      $("ccTagFormTitle").textContent = "Editar etiqueta";
+      $("ccTagSave").textContent = "Atualizar tag";
+      $("ccTagCancel").classList.remove("hidden");
+      updateCcTagPreview();
+      $("ccTagForm").scrollIntoView({ behavior:"smooth", block:"center" });
+      return;
+    }
+    if (remove) {
+      if (!confirm("Remover esta tag do perfil do jogador?")) return;
+      try {
+        await accountRequest("/cc/tags/delete", { method:"POST", body:JSON.stringify({
+          friendCode:remove.dataset.ccDeleteFc, tagId:remove.dataset.ccDeleteId
+        }) });
+        await loadCcPanel();
+        toast("Tag removida.");
+      } catch (e) { toast(e.message); }
+    }
+  });
+
   $("accountProfileForm")?.addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
