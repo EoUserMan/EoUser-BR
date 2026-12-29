@@ -12,6 +12,7 @@ public sealed class EoUserBRPluginStartup : IPluginStartup
     public void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton<IEventListener, SiteChatListener>();
+        services.AddSingleton<IEventListener, VerifiedBadgeListener>();
         services.AddSingleton<IEventListener, RoomCodeListener>();
     }
 }
