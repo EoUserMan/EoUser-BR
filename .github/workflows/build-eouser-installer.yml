@@ -1,0 +1,32 @@
+name: Build EoUser-BR Installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "installer/**"
+      - ".github/workflows/build-eouser-installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pyinstaller
+      - name: Build EXE
+        run: pyinstaller --onefile --console --name "EoUser-BR-Installer" installer/main.py
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: EoUser-BR-Installer-Windows
+          path: dist/EoUser-BR-Installer.exe
+          if-no-files-found: error
