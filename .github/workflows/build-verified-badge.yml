@@ -1,0 +1,53 @@
+name: Build EoUser-BR verified badge
+
+on:
+  push:
+    paths:
+      - "client/EoUserBRBadge/**"
+      - "NuGet.Config"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore client/EoUserBRBadge/EoUserBRBadge.csproj --configfile NuGet.Config
+
+      - name: Compile plugin
+        run: dotnet build client/EoUserBRBadge/EoUserBRBadge.csproj --configuration Release --no-restore
+
+      - name: Prepare artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f client/EoUserBRBadge/bin/Release/EoUserBRBadge.dll
+          mkdir -p dist
+          cp client/EoUserBRBadge/bin/Release/EoUserBRBadge.dll dist/
+          cat > dist/BUILD-INFO.txt <<'EOF'
+          Plugin: EoUserBRBadge
+          Target: .NET 10 / Android IL2CPP
+          BepInEx package: 6.0.0-be.794
+          Among Us Android reference package: 2026.9.29
+          Note: compile references are the published Android game libraries, not the uploaded 2026.12.1 interop set.
+          Runtime validation is still required on Among Us 2026.12.1.
+          EOF
+
+      - name: Upload compiled DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: EoUserBRBadge
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
