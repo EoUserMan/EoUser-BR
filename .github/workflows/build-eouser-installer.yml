@@ -1,4 +1,4 @@
-name: Build EoUser-BR Installer
+name: Build EoUser-BR Installers
 
 on:
   workflow_dispatch:
@@ -22,11 +22,15 @@ jobs:
           python-version: "3.12"
       - name: Install PyInstaller
         run: python -m pip install --upgrade pyinstaller
-      - name: Build EXE
+      - name: Build main installer
         run: pyinstaller --onefile --console --name "EoUser-BR-Installer" installer/main.py
-      - name: Upload installer
+      - name: Build backup and recovery tool
+        run: pyinstaller --onefile --console --name "EoUser-BR-Backup" installer/backup_restore.py
+      - name: Upload both executables
         uses: actions/upload-artifact@v4
         with:
-          name: EoUser-BR-Installer-Windows
-          path: dist/EoUser-BR-Installer.exe
+          name: EoUser-BR-Windows-Tools
+          path: |
+            dist/EoUser-BR-Installer.exe
+            dist/EoUser-BR-Backup.exe
           if-no-files-found: error
