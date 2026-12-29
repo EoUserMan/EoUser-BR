@@ -7,7 +7,7 @@
   <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
   <title>EoUser-BR — Região oficial</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=2.4">
+  <link rel="stylesheet" href="assets/style.css?v=3.0">
 </head>
 <body>
   <header class="site-header">
@@ -17,32 +17,67 @@
     </a>
     <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
     <nav id="mainNav">
-      <a href="#salas">Salas</a><a href="instalar/">Instalar</a><a href="#ranking">Ranking</a><a href="#criadores">Criadores</a><a href="#perfil">Perfis</a><a href="#minha-conta">Minha conta</a>
-      <a href="#ajuda">Ajuda</a><a id="ownerAdminNav" class="hidden" href="#admin">Admin Panel <span class="lock-icon">▣</span></a>
+      <a href="#inicio" class="active">Início</a><a href="instalar/">Jogar</a><a href="#salas">Salas</a><a href="#ranking">Ranking</a><a href="#minha-conta">Minha conta</a>
+      <a href="#criadores">Criadores</a><a href="#ajuda">Ajuda</a><a href="#perfil">Perfis</a><a id="ownerAdminNav" class="hidden nav-admin" href="#admin">Admin <span class="lock-icon">▣</span></a>
     </nav>
   </header>
 
   <main>
-    <section class="hero section-wrap tab-page" id="inicio">
-      <div class="hero-copy">
-        <div class="eyebrow"><span class="live-dot"></span> SERVIDOR DA COMUNIDADE</div>
-        <h1>O Among Us<br><span>conectado ao Brasil.</span></h1>
-        <p>Encontre partidas, consulte perfis e participe da comunidade EoUser-BR.</p>
-        <div class="hero-actions">
-          <a class="button button-light" href="#salas">Ver salas <span>↗</span></a>
-          <a class="button button-outline" href="instalar/">Instalar EoUser-BR</a>
+    <section class="home-page tab-page" id="inicio">
+      <div class="hero section-wrap">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="live-dot"></span> REGIÃO BRASILEIRA · AO VIVO</div>
+          <h1>Seu próximo jogo<br><span>começa aqui.</span></h1>
+          <p>Entre nas salas da EoUser-BR, encontre a comunidade e leve sua conta com você em qualquer partida.</p>
+          <div class="hero-actions">
+            <a class="button button-light" href="instalar/">Jogar na EoUser-BR <span>→</span></a>
+            <a class="button button-outline" href="#salas">Explorar salas</a>
+          </div>
+          <div class="home-proof"><span><i></i> Servidor da comunidade</span><span>Gratuito para jogar</span></div>
+        </div>
+        <div class="hero-panel">
+          <div class="panel-top"><span>STATUS DA REGIÃO</span><span class="status-pill" id="serverStatus"><i></i> Verificando</span></div>
+          <div class="server-name">EoUser-BR <span class="server-live-mark">●</span></div>
+          <div class="server-host">eouser-br.duckdns.org</div>
+          <div class="hero-metrics">
+            <div><strong id="playerCount">—</strong><span>JOGANDO</span></div>
+            <div><strong id="roomCount">—</strong><span>SALAS ABERTAS</span></div>
+            <div><strong id="uptime">—</strong><span>DISPONIBILIDADE</span></div>
+          </div>
+          <div class="panel-bottom"><span>EMPOSTOR 2.0.2</span><span>REGIÃO BRASILEIRA</span></div>
         </div>
       </div>
-      <div class="hero-panel">
-        <div class="panel-top"><span>STATUS DA REGIÃO</span><span class="status-pill" id="serverStatus"><i></i> Verificando</span></div>
-        <div class="server-name">EoUser-BR</div>
-        <div class="server-host">eouser-br.duckdns.org</div>
-        <div class="hero-metrics">
-          <div><strong id="playerCount">—</strong><span>JOGADORES</span></div>
-          <div><strong id="roomCount">—</strong><span>SALAS PÚBLICAS</span></div>
-          <div><strong id="uptime">—</strong><span>DISPONIBILIDADE</span></div>
+
+      <div class="section-wrap home-discovery">
+        <div class="home-section-heading">
+          <div><div class="eyebrow"><span class="live-dot"></span> PARTIDAS PÚBLICAS</div><h2>Salas agora</h2><p>Encontre uma partida aberta e entre usando o código da sala.</p></div>
+          <a class="text-link" href="#salas">Ver todas as salas <span>→</span></a>
         </div>
-        <div class="panel-bottom"><span>EMPOSTOR 2.0.2</span><span>PORTA 20992 / UDP</span></div>
+        <div id="homeRoomsList" class="home-rooms-grid">
+          <div class="empty-state">Carregando salas abertas…</div>
+        </div>
+
+        <div class="home-shortcuts">
+          <a class="home-shortcut" href="#minha-conta"><span class="shortcut-icon">◎</span><span><b>Minha conta</b><small>Partidas, perfil e coleção</small></span><strong>→</strong></a>
+          <a class="home-shortcut" href="#ranking"><span class="shortcut-icon">↗</span><span><b>Ranking</b><small>Acompanhe os destaques</small></span><strong>→</strong></a>
+          <a class="home-shortcut" href="#criadores"><span class="shortcut-icon">✳</span><span><b>Programa de CC</b><small>Faça parte da comunidade</small></span><strong>→</strong></a>
+        </div>
+
+        <div class="home-bottom-grid">
+          <article class="home-info-card home-info-install">
+            <div class="eyebrow">COMECE A JOGAR</div>
+            <h3>Leve a região<br>para o seu Among Us.</h3>
+            <p>Adicione a EoUser-BR ao jogo e escolha a região na hora de criar ou procurar uma sala.</p>
+            <a class="button button-light" href="instalar/">Ver como instalar <span>→</span></a>
+          </article>
+          <article class="home-info-card">
+            <div class="eyebrow">PRECISA DE AJUDA?</div>
+            <h3>Estamos aqui<br>para orientar.</h3>
+            <p>Consulte os comandos, entenda como funcionam as contas e veja as regras da comunidade.</p>
+            <a class="button button-outline" href="#ajuda">Central de ajuda <span>→</span></a>
+          </article>
+        </div>
+        <p class="home-disclaimer">EoUser-BR é um projeto independente da comunidade e não é afiliado à Innersloth.</p>
       </div>
     </section>
 
@@ -205,8 +240,8 @@
     </section>
   </main>
 
-  <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Comunidade independente.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
+  <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Projeto independente da comunidade, não afiliado à Innersloth.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=2.5" defer></script>
+  <script src="assets/app.js?v=3.0" defer></script>
 </body>
 </html>
