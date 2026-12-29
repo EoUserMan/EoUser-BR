@@ -82,38 +82,53 @@
       $("playerCount").textContent = "—"; $("roomCount").textContent = "—"; $("uptime").textContent = "—";
     }
   }
+  function renderRoomCard(room) {
+    const code = room.code || room.gameCode || "??????";
+    const players = room.playerCount ?? room.players?.length ?? 0;
+    const max = room.maxPlayers ?? room.maxPlayerCount ?? "—";
+    const verified = Array.isArray(room.verifiedPlayers) ? room.verifiedPlayers : [];
+    const cc = verified.length
+      ? '<div class="room-cc-tags">' + verified.map(player => {
+          const item = typeof player === "string"
+            ? { displayName: player, creator: true, verified: true }
+            : player;
+          const name = esc(item.displayName || item.name || "Jogador");
+          const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
+          const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
+          return '<span class="room-cc-person">' + creatorMark + verifiedMark + '<b>' + name + '</b></span>';
+        }).join('') + '</div>'
+      : '';
+    return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '">' +
+      '<div class="room-card-top"><div><div class="room-card-label">CÓDIGO DA SALA</div><div class="room-code">' + esc(code) +
+      '</div><div class="room-map">' + esc(room.map || room.mapName || "Mapa não informado") + '</div></div>' +
+      '<button class="copy-code" data-copy="' + esc(code) + '" aria-label="Copiar código ' + esc(code) + '">Copiar</button></div>' +
+      cc + '<div class="room-meta"><span>' + esc(room.host || room.hostName || "Anfitrião") +
+      '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
+  }
+
   async function loadRooms() {
-    const list = $("roomsList"); if (!list) return;
+    const list = $("roomsList");
+    const homeList = $("homeRoomsList");
+    if (!list && !homeList) return;
     try {
       const response = await request("/rooms");
       const rooms = Array.isArray(response) ? response : (response?.games || response?.rooms || []);
-      $("roomCount").textContent = rooms.length;
+      if ($("roomCount")) $("roomCount").textContent = rooms.length;
       if (!rooms.length) {
-        list.innerHTML = '<div class="empty-state">Nenhuma sala pública encontrada no momento.</div>';
+        const empty = '<div class="empty-state">Nenhuma sala pública aberta agora. Volte daqui a pouco.</div>';
+        if (list) list.innerHTML = empty;
+        if (homeList) homeList.innerHTML = empty;
       } else {
-        list.innerHTML = rooms.map((room) => {
-          const code = room.code || room.gameCode || "??????";
-          const players = room.playerCount ?? room.players?.length ?? 0;
-          const max = room.maxPlayers ?? room.maxPlayerCount ?? "—";
-          const verified = Array.isArray(room.verifiedPlayers) ? room.verifiedPlayers : [];
-          const cc = verified.length
-            ? '<div class="room-cc-tags">' + verified.map(player => {
-                const item = typeof player === "string"
-                  ? { displayName: player, creator: true, verified: true }
-                  : player;
-                const name = esc(item.displayName || item.name || "Jogador");
-                const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
-                const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
-                return '<span class="room-cc-person">' + creatorMark + verifiedMark + '<b>' + name + '</b></span>';
-              }).join('') + '</div>'
-            : '';
-          return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '"><div class="room-card-top"><div><div class="room-code">' + esc(code) + '</div><div class="room-map">' + esc(room.map || room.mapName || "Mapa não informado") + '</div></div><button class="copy-code" data-copy="' + esc(code) + '">Copiar código</button></div>' + cc + '<div class="room-meta"><span>' + esc(room.host || room.hostName || "Anfitrião") + '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
-        }).join("");
+        const cards = rooms.map(renderRoomCard).join("");
+        if (list) list.innerHTML = cards;
+        if (homeList) homeList.innerHTML = rooms.slice(0, 3).map(renderRoomCard).join("");
       }
-      $("roomsUpdated").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
+      if ($("roomsUpdated")) $("roomsUpdated").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
     } catch (e) {
-      list.innerHTML = '<div class="empty-state">A lista de salas ainda não está conectada. ' + esc(e.message) + '</div>';
-      $("roomsUpdated").textContent = "A conexão será tentada novamente automaticamente.";
+      const message = '<div class="empty-state">Não foi possível carregar as salas agora. ' + esc(e.message) + '</div>';
+      if (list) list.innerHTML = message;
+      if (homeList) homeList.innerHTML = message;
+      if ($("roomsUpdated")) $("roomsUpdated").textContent = "A conexão será tentada novamente automaticamente.";
     }
   }
   async function refreshPublic() { await Promise.all([loadPublicStatus(), loadRooms()]); }
