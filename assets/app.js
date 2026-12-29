@@ -5,7 +5,6 @@
   const $ = (id) => document.getElementById(id);
   let toastTimer = 0;
   const tokenKey = "eouserbr_admin_token";
-  const identityKey = "eouserbr_site_identity";
   const identityInfoKey = "eouserbr_site_identity_info";
   const SUPABASE_URL = "https://esbykzqgrdfpivanbzui.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU";
@@ -13,17 +12,10 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) || null;
   const getToken = () => sessionStorage.getItem(tokenKey) || "";
-  const getIdentityToken = () => localStorage.getItem(identityKey) || "";
   const getIdentityInfo = () => {
     try { return JSON.parse(localStorage.getItem(identityInfoKey) || "null"); }
     catch { return null; }
   };
-  if (supabaseClient) {
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
-      if (session?.access_token) localStorage.setItem(identityKey, session.access_token);
-      else localStorage.removeItem(identityKey);
-    });
-  }
   async function ensureSupabaseSession() {
     if (!supabaseClient) throw new Error("Não foi possível carregar o cliente Supabase. Atualize a página e tente novamente.");
     let { data, error } = await supabaseClient.auth.getSession();
@@ -37,7 +29,6 @@
       session = result.data.session;
     }
     if (!session?.access_token) throw new Error("O Supabase não retornou uma sessão válida.");
-    localStorage.setItem(identityKey, session.access_token);
     return session;
   }
   async function getSupabaseAccessToken() {
@@ -46,7 +37,6 @@
     if (error) throw error;
     const accessToken = data.session?.access_token || "";
     if (!accessToken) throw new Error("Sua sessão não está ativa. Digite /site novamente no jogo.");
-    localStorage.setItem(identityKey, accessToken);
     return accessToken;
   }
   const setFeedback = (id, message, error = false) => {
@@ -280,7 +270,6 @@
 
   $("accountLogout")?.addEventListener("click", async () => {
     try { await supabaseClient?.auth.signOut(); } catch { }
-    localStorage.removeItem(identityKey);
     localStorage.removeItem(identityInfoKey);
     $("accountPanel")?.classList.add("hidden");
     $("accountDisconnected")?.classList.remove("hidden");
@@ -519,7 +508,6 @@
         if (!binding?.ok) throw new Error(binding?.error || "O Supabase não confirmou o vínculo da conta.");
         const savedIdentity = { ...identity, friendCode: binding.friendCode || identity.friendCode };
         delete savedIdentity.identityToken;
-        localStorage.setItem(identityKey, session.access_token);
         localStorage.setItem(identityInfoKey, JSON.stringify(savedIdentity));
         url.searchParams.delete("t");
         history.replaceState(null, "", url.pathname + url.hash);
