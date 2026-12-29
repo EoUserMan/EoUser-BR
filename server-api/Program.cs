@@ -65,26 +65,34 @@ app.MapPost("/internal/tickets", (TicketInput input) =>
 
 app.MapPost("/internal/matches/complete", async (SignedMatchInput input) =>
 {
-    var canonical = $"match\n{input.FriendCode.Trim().ToLowerInvariant()}\n{input.MatchId}\n{input.GameCode}\n{input.Timestamp}";
-    if (!FriendCode.IsValid(input.FriendCode) ||
-        string.IsNullOrWhiteSpace(input.MatchId) || input.MatchId.Length > 80 ||
-        string.IsNullOrWhiteSpace(input.GameCode) || input.GameCode.Length > 12 ||
-        !VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+    var friendCode = (input.FriendCode ?? "").Trim();
+    var matchId = (input.MatchId ?? "").Trim();
+    var gameCode = (input.GameCode ?? "").Trim().ToUpperInvariant();
+    if (!FriendCode.IsValid(friendCode) ||
+        string.IsNullOrWhiteSpace(matchId) || matchId.Length > 80 ||
+        string.IsNullOrWhiteSpace(gameCode) || gameCode.Length > 12)
         return Results.Unauthorized();
 
-    await store.RecordMatchAsync(input.FriendCode.Trim(), input.MatchId, input.GameCode);
+    var canonical = $"match\n{friendCode.ToLowerInvariant()}\n{matchId}\n{gameCode}\n{input.Timestamp}";
+    if (!VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+        return Results.Unauthorized();
+
+    await store.RecordMatchAsync(friendCode, matchId, gameCode);
     return Results.Ok(new { ok = true });
 });
 
 app.MapPost("/internal/codes/collect", async (SignedCodeCollectionInput input) =>
 {
+    var friendCode = (input.FriendCode ?? "").Trim();
     var code = (input.Code ?? "").Trim().ToUpperInvariant();
-    var canonical = $"code\n{input.FriendCode.Trim().ToLowerInvariant()}\n{code}\n{input.Timestamp}";
-    if (!FriendCode.IsValid(input.FriendCode) || !CustomRoomCodes.Contains(code) ||
-        !VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+    if (!FriendCode.IsValid(friendCode) || !CustomRoomCodes.Contains(code))
         return Results.Unauthorized();
 
-    var added = await store.CollectRoomCodeAsync(input.FriendCode.Trim(), code);
+    var canonical = $"code\n{friendCode.ToLowerInvariant()}\n{code}\n{input.Timestamp}";
+    if (!VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+        return Results.Unauthorized();
+
+    var added = await store.CollectRoomCodeAsync(friendCode, code);
     return Results.Ok(new { ok = true, collected = added });
 });
 
