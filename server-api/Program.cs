@@ -13,6 +13,9 @@ const string empostorBaseUrl = "http://127.0.0.1:22023/";
 var ownerFriendCode = Environment.GetEnvironmentVariable("EOUSER_OWNER_FC") ?? defaultOwnerFriendCode;
 var dataDirectory = Environment.GetEnvironmentVariable("EOUSER_DATA_DIR") ?? "/var/lib/eouser-br-site-api";
 var siteOrigin = Environment.GetEnvironmentVariable("EOUSER_SITE_ORIGIN") ?? "https://eouserman.github.io";
+var supabaseUrl = Environment.GetEnvironmentVariable("EOUSER_SUPABASE_URL") ?? "https://esbykzqgrdfpivanbzui.supabase.co";
+var supabasePublishableKey = Environment.GetEnvironmentVariable("EOUSER_SUPABASE_PUBLISHABLE_KEY") ?? "sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU";
+var supabaseHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
 
 Directory.CreateDirectory(dataDirectory);
 
@@ -223,7 +226,7 @@ app.MapGet("/rooms", async () =>
 
 app.MapGet("/account", async (HttpContext context) =>
 {
-    var identity = GetSiteIdentity(GetBearer(context));
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
     if (identity is null) return Results.Unauthorized();
 
     var stats = await store.GetAccountAsync(identity.FriendCode);
@@ -248,7 +251,7 @@ app.MapGet("/account", async (HttpContext context) =>
 
 app.MapPost("/account/profile", async (HttpContext context, AccountProfileInput input) =>
 {
-    var identity = GetSiteIdentity(GetBearer(context));
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
     if (identity is null) return Results.Unauthorized();
 
     var displayName = (input.DisplayName ?? "").Trim();
@@ -296,7 +299,7 @@ app.MapPost("/cc-requests", async (CcRequestInput input) =>
 
 app.MapPost("/admin/login", async (AdminLoginInput input) =>
 {
-    var identity = GetSiteIdentity(input.IdentityToken);
+    var identity = await ResolveSiteIdentityAsync(input.IdentityToken);
     if (identity is null || !string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase))
         return Results.Unauthorized();
     if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length > 256)
@@ -497,6 +500,45 @@ SiteIdentitySession? GetSiteIdentity(string? token)
         return null;
     }
     return identity;
+}
+
+async Task<SiteIdentitySession?> ResolveSiteIdentityAsync(string? token)
+{
+    var localIdentity = GetSiteIdentity(token);
+    if (localIdentity is not null) return localIdentity;
+    if (string.IsNullOrWhiteSpace(token) || token.Length > 8192 ||
+        string.IsNullOrWhiteSpace(supabaseUrl) || string.IsNullOrWhiteSpace(supabasePublishableKey))
+        return null;
+
+    try
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{supabaseUrl.TrimEnd('/')}/rest/v1/eouser_site_identities?select=friend_code&limit=1");
+        request.Headers.Add("apikey", supabasePublishableKey);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await supabaseHttp.SendAsync(request);
+        if (!response.IsSuccessStatusCode) return null;
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        if (document.RootElement.ValueKind != JsonValueKind.Array ||
+            document.RootElement.GetArrayLength() == 0)
+            return null;
+
+        var first = document.RootElement[0];
+        if (!first.TryGetProperty("friend_code", out var codeElement))
+            return null;
+
+        var friendCode = codeElement.GetString()?.Trim() ?? "";
+        if (!FriendCode.IsValid(friendCode)) return null;
+
+        return new SiteIdentitySession(friendCode, DateTimeOffset.UtcNow.AddMinutes(5));
+    }
+    catch
+    {
+        return null;
+    }
 }
 
 bool FixedEquals(string expected, string actual)
