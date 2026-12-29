@@ -179,13 +179,16 @@ internal sealed class BadgeOverlay : MonoBehaviour
         bool hasSenderPrefix = nameEnd > 0 && (newline < 0 || nameEnd < newline);
         string measuredText = hasSenderPrefix ? view.CleanText.Substring(0, nameEnd) : view.CleanText;
         float nameWidth = label.GetPreferredValues(measuredText).x;
+        float totalWidth = label.GetPreferredValues(view.CleanText).x;
 
+        // Place the badge immediately after the player's name. The old offsets
+        // put it before the name (and often over the first character).
         string alignment = label.alignment.ToString();
         float offset = alignment.Contains("Center", StringComparison.OrdinalIgnoreCase)
-            ? -nameWidth * 0.5f - 0.22f
+            ? (hasSenderPrefix ? -totalWidth * 0.5f + nameWidth : totalWidth * 0.5f) + 0.22f
             : alignment.Contains("Right", StringComparison.OrdinalIgnoreCase)
-                ? -nameWidth - 0.22f
-                : -0.22f;
+                ? (hasSenderPrefix ? -totalWidth + nameWidth : 0f) + 0.22f
+                : nameWidth + 0.22f;
 
         Sprite sprite = BadgeSpriteFactory.Get(view.DarkCheck);
 
