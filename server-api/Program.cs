@@ -27,6 +27,9 @@ var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 
 var store = new SiteStore(dataDirectory, ownerFriendCode, jsonOptions);
 var publicHttp = new HttpClient { BaseAddress = new Uri(empostorBaseUrl), Timeout = TimeSpan.FromSeconds(8) };
+var roomsCacheGate = new SemaphoreSlim(1, 1);
+string? cachedPublicRoomsJson = null;
+DateTimeOffset cachedPublicRoomsAt = DateTimeOffset.MinValue;
 var sessions = new ConcurrentDictionary<string, AdminSession>(StringComparer.Ordinal);
 var issuedTickets = new ConcurrentDictionary<string, PendingTicket>(StringComparer.Ordinal);
 var siteIdentities = new ConcurrentDictionary<string, SiteIdentitySession>(StringComparer.Ordinal);
@@ -151,12 +154,21 @@ app.MapGet("/status", async () =>
 
 app.MapGet("/rooms", async () =>
 {
+    await roomsCacheGate.WaitAsync();
     try
     {
+        if (cachedPublicRoomsJson is not null &&
+            DateTimeOffset.UtcNow - cachedPublicRoomsAt < TimeSpan.FromSeconds(15))
+            return Results.Content(cachedPublicRoomsJson, "application/json", Encoding.UTF8);
+
         using var response = await publicHttp.GetAsync("api/games/publicgames");
         var raw = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
+        {
+            if ((int)response.StatusCode == 429 && cachedPublicRoomsJson is not null)
+                return Results.Content(cachedPublicRoomsJson, "application/json", Encoding.UTF8);
             return Results.Content(raw, "application/json", Encoding.UTF8, (int)response.StatusCode);
+        }
 
         var root = JsonNode.Parse(raw);
         if (root is JsonObject obj && obj["games"] is JsonArray games)
@@ -216,11 +228,19 @@ app.MapGet("/rooms", async () =>
             raw = obj.ToJsonString();
         }
 
-        return Results.Content(raw, "application/json", Encoding.UTF8, (int)response.StatusCode);
+        cachedPublicRoomsJson = raw;
+        cachedPublicRoomsAt = DateTimeOffset.UtcNow;
+        return Results.Content(raw, "application/json", Encoding.UTF8);
     }
     catch (Exception ex)
     {
+        if (cachedPublicRoomsJson is not null)
+            return Results.Content(cachedPublicRoomsJson, "application/json", Encoding.UTF8);
         return Results.Problem("Não foi possível consultar as salas do Empostor: " + ex.Message, statusCode: 502);
+    }
+    finally
+    {
+        roomsCacheGate.Release();
     }
 });
 
