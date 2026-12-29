@@ -70,12 +70,35 @@
     const safeColor = allowed.includes(String(color).toLowerCase()) ? String(color).toLowerCase() : "white";
     return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8"/></svg></span>';
   };
+  const tagColorPalette = {
+    mint:{bg:"#153124",fg:"#9af0c2",border:"#47745c"}, white:{bg:"#20262c",fg:"#f1f4f7",border:"#66717c"},
+    red:{bg:"#32191d",fg:"#ff9ca3",border:"#754148"}, blue:{bg:"#17283a",fg:"#9cc9ff",border:"#3e5f80"},
+    purple:{bg:"#281d36",fg:"#d8b5ff",border:"#684c83"}, yellow:{bg:"#302714",fg:"#ffe19b",border:"#79653c"},
+    orange:{bg:"#352316",fg:"#ffc29b",border:"#805338"}, pink:{bg:"#351b2a",fg:"#ffb5d2",border:"#80445f"},
+    cyan:{bg:"#123138",fg:"#9cecf4",border:"#3e7781"}, lime:{bg:"#273416",fg:"#d1f59a",border:"#637b3a"},
+    teal:{bg:"#12342f",fg:"#98e6d3",border:"#3e766a"}, indigo:{bg:"#20203e",fg:"#b9baff",border:"#555589"},
+    magenta:{bg:"#3b1836",fg:"#f2a8ec",border:"#874a81"}, gold:{bg:"#3a2e13",fg:"#ffe59a",border:"#80652f"},
+    gray:{bg:"#2c3035",fg:"#d1d5db",border:"#5d6570"}, black:{bg:"#090a0c",fg:"#f2f3f4",border:"#555b63"},
+    coral:{bg:"#3a211f",fg:"#ffb1a6",border:"#87504a"}, sky:{bg:"#172f43",fg:"#a8ddff",border:"#426b87"}
+  };
+  const tagPaletteColor = (name) => tagColorPalette[String(name || "").toLowerCase()] || tagColorPalette.mint;
+  const tagStyleAttribute = (color, color2) => {
+    const a = tagPaletteColor(color), b = color2 && color2 !== "null" ? tagPaletteColor(color2) : a;
+    return ' style="--tag-bg-a:' + a.bg + ';--tag-bg-b:' + b.bg + ';--tag-fg:' + a.fg + ';--tag-border:' + b.border + '"';
+  };
+  const applyTagStyle = (element, color, color2) => {
+    const a = tagPaletteColor(color), b = color2 && color2 !== "null" ? tagPaletteColor(color2) : a;
+    element.style.setProperty("--tag-bg-a", a.bg);
+    element.style.setProperty("--tag-bg-b", b.bg);
+    element.style.setProperty("--tag-fg", a.fg);
+    element.style.setProperty("--tag-border", b.border);
+  };
   const renderCcTagPills = (tags) => {
     if (!Array.isArray(tags) || !tags.length) return "";
-    const colors = ["mint","white","red","blue","purple","yellow","orange"];
     return '<span class="cc-player-tags">' + tags.map(tag => {
-      const color = colors.includes(String(tag.color || "").toLowerCase()) ? String(tag.color).toLowerCase() : "mint";
-      return '<span class="cc-player-tag ' + color + '">[' + esc(tag.name || "TAG") + ']</span>';
+      const color = tagColorPalette[String(tag.color || "").toLowerCase()] ? String(tag.color).toLowerCase() : "mint";
+      const color2 = tagColorPalette[String(tag.color2 || "").toLowerCase()] ? String(tag.color2).toLowerCase() : null;
+      return '<span class="cc-player-tag' + (color2 ? ' dual' : '') + '"' + tagStyleAttribute(color, color2) + '>[' + esc(tag.name || "TAG") + ']</span>';
     }).join("") + '</span>';
   };
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
@@ -128,7 +151,7 @@
           const name = esc(item.displayName || item.name || "Jogador");
           const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
           const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
-          return '<span class="room-cc-person">' + renderCcTagPills(item.tags) + creatorMark + '<b>' + name + '</b>' + verifiedMark + '</span>';
+          return '<span class="room-cc-person">' + creatorMark + '<b>' + name + '</b>' + renderCcTagPills(item.tags) + verifiedMark + '</span>';
         }).join('') + '</div>'
       : '';
     return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '">' +
@@ -209,7 +232,7 @@
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
       const badges = (p.verified ? badge("verified", p.verifyColor || "white") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
-      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + renderCcTagPills(p.tags) + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
     } catch (e) { box.textContent = e.message; }
   });
 
@@ -230,6 +253,7 @@
       disconnected.classList.add("hidden");
       panel.classList.remove("hidden");
       $("accountDisplayName").textContent = account.displayName || "Jogador";
+      $("accountDisplayTags").innerHTML = renderCcTagPills(account.tags);
       $("accountFriendCode").textContent = account.friendCode || "";
       $("accountMatches").textContent = account.matchesPlayed ?? 0;
       const collected = new Set((account.collectedCodes || []).map(code => String(code).toUpperCase()));
@@ -242,12 +266,14 @@
 
       const catalog = Array.isArray(account.codeCatalog) ? account.codeCatalog : [];
       const categories = ["Fácil", "Médio", "Difícil", "Insano", "Mega Insano", "Ultra", "????"];
+      const chances = Array.isArray(account.codeCategoryChances) ? account.codeCategoryChances : [];
       $("accountCodeCollection").innerHTML = categories.map(category => {
         const codes = catalog.filter(item => item.category === category);
         if (!codes.length) return "";
+        const chance = chances.find(item => item.category === category)?.chancePercent ?? 0;
         return '<section class="account-code-category"><div class="account-code-category-title"><h4>' +
           esc(category) + '</h4><span>' + codes.filter(item => collected.has(String(item.code).toUpperCase())).length +
-          ' / ' + codes.length + '</span></div><div class="account-code-items">' +
+          ' / ' + codes.length + ' · ' + esc(chance) + '% por partida</span></div><div class="account-code-items">' +
           codes.map(item => {
             const owned = collected.has(String(item.code).toUpperCase());
             return '<article class="account-code-card ' + (owned ? 'collected' : 'locked') + '">' +
@@ -255,6 +281,10 @@
               '<b>' + esc(item.name) + '</b><strong>' + esc(item.code) + '</strong></article>';
           }).join("") + '</div></section>';
       }).join("") || '<div class="empty-state">O catálogo de códigos ainda não foi carregado.</div>';
+      const lastReward = account.lastCodeReward;
+      $("accountLastReward").innerHTML = lastReward
+        ? '<b>Último sorteio:</b> <strong>' + esc(lastReward.code) + '</strong> · ' + esc(lastReward.name) + ' (' + esc(lastReward.category) + ')'
+        : 'Finalize uma partida na região para participar do sorteio de códigos.';
     } catch (e) {
       panel.classList.add("hidden");
       disconnected.classList.remove("hidden");
@@ -289,8 +319,9 @@
       $("ccPlayerCount").textContent = new Set(managed.map(item => item.friendCode)).size;
       $("ccHistoryCount").textContent = history.length;
       $("ccManagedTags").innerHTML = managed.length ? managed.map(item => {
-        const color = ["mint","white","red","blue","purple","yellow","orange"].includes(item.color) ? item.color : "mint";
-        return '<div class="admin-row"><div><span class="cc-player-tag ' + color + '">[' + esc(item.name) + ']</span><p>' + esc(item.displayName || "Jogador") + ' · ' + esc(item.friendCode) + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-cc-edit-id="' + esc(item.id) + '" data-cc-edit-fc="' + esc(item.friendCode) + '" data-cc-edit-name="' + esc(item.name) + '" data-cc-edit-color="' + color + '">Editar</button><button class="button button-danger small" data-cc-delete-id="' + esc(item.id) + '" data-cc-delete-fc="' + esc(item.friendCode) + '">Remover</button></div></div>';
+        const color = tagColorPalette[String(item.color || "").toLowerCase()] ? String(item.color).toLowerCase() : "mint";
+        const color2 = tagColorPalette[String(item.color2 || "").toLowerCase()] ? String(item.color2).toLowerCase() : "null";
+        return '<div class="admin-row"><div><span class="cc-player-tag' + (color2 !== "null" ? ' dual' : '') + '"' + tagStyleAttribute(color, color2) + '>[' + esc(item.name) + ']</span><p>' + esc(item.displayName || "Jogador") + ' · ' + esc(item.friendCode) + '</p></div><div class="admin-row-actions"><button class="button button-outline small" data-cc-edit-id="' + esc(item.id) + '" data-cc-edit-fc="' + esc(item.friendCode) + '" data-cc-edit-name="' + esc(item.name) + '" data-cc-edit-color="' + color + '" data-cc-edit-color2="' + color2 + '">Editar</button><button class="button button-danger small" data-cc-delete-id="' + esc(item.id) + '" data-cc-delete-fc="' + esc(item.friendCode) + '">Remover</button></div></div>';
       }).join("") : '<div class="empty-state">Você ainda não criou nenhuma tag.</div>';
       const actionLabels = { created:"Criou", updated:"Editou", removed:"Removeu" };
       $("ccAuditHistory").innerHTML = history.length ? history.map(item => {
@@ -329,13 +360,16 @@
   function updateCcTagPreview() {
     const name = $("ccTagName")?.value.trim() || "TAG";
     const color = $("ccTagColor")?.value || "mint";
+    const color2 = $("ccTagColor2")?.value || "null";
     const preview = $("ccTagPreview");
     if (!preview) return;
-    preview.className = "cc-tag-preview " + color;
+    preview.className = "cc-tag-preview" + (color2 !== "null" ? " dual" : "");
+    applyTagStyle(preview, color, color2);
     preview.textContent = "[" + name + "]";
   }
   $("ccTagName")?.addEventListener("input", updateCcTagPreview);
   $("ccTagColor")?.addEventListener("change", updateCcTagPreview);
+  $("ccTagColor2")?.addEventListener("change", updateCcTagPreview);
   $("ccTagCancel")?.addEventListener("click", resetCcTagForm);
   $("ccTagForm")?.addEventListener("submit", async event => {
     event.preventDefault();
@@ -344,6 +378,7 @@
       friendCode:String(form.get("friendCode") || "").trim(),
       name:String(form.get("name") || "").trim(),
       color:String(form.get("color") || "mint"),
+      color2:String(form.get("color2") || "null"),
       tagId:String(form.get("tagId") || "")
     };
     if (!fcValid(body.friendCode)) return toast("Friend Code inválido.");
@@ -374,6 +409,7 @@
       $("ccTagFriendCode").value = edit.dataset.ccEditFc || "";
       $("ccTagName").value = edit.dataset.ccEditName || "";
       $("ccTagColor").value = edit.dataset.ccEditColor || "mint";
+      $("ccTagColor2").value = edit.dataset.ccEditColor2 || "null";
       $("ccTagFormTitle").textContent = "Editar etiqueta";
       $("ccTagSave").textContent = "Atualizar tag";
       $("ccTagCancel").classList.remove("hidden");
