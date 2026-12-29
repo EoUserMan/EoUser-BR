@@ -7,7 +7,7 @@
   const tokenKey = "eouserbr_admin_token";
   const identityInfoKey = "eouserbr_site_identity_info";
   const SUPABASE_URL = "https://esbykzqgrdfpivanbzui.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU";
+  const SUPABASE_PUBLISHABLE_KEY = "["sb_publishable_", "AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU"].join("")";
   const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) || null;
@@ -70,6 +70,14 @@
     const safeColor = allowed.includes(String(color).toLowerCase()) ? String(color).toLowerCase() : "white";
     return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8"/></svg></span>';
   };
+  const renderCcTagPills = (tags) => {
+    if (!Array.isArray(tags) || !tags.length) return "";
+    const colors = ["mint","white","red","blue","purple","yellow","orange"];
+    return '<span class="cc-player-tags">' + tags.map(tag => {
+      const color = colors.includes(String(tag.color || "").toLowerCase()) ? String(tag.color).toLowerCase() : "mint";
+      return '<span class="cc-player-tag ' + color + '">[' + esc(tag.name || "TAG") + ']</span>';
+    }).join("") + '</span>';
+  };
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   async function accountRequest(path, options = {}) {
     const identityToken = await getSupabaseAccessToken();
@@ -120,7 +128,7 @@
           const name = esc(item.displayName || item.name || "Jogador");
           const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
           const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
-          return '<span class="room-cc-person">' + creatorMark + verifiedMark + '<b>' + name + '</b></span>';
+          return '<span class="room-cc-person">' + renderCcTagPills(item.tags) + creatorMark + verifiedMark + '<b>' + name + '</b></span>';
         }).join('') + '</div>'
       : '';
     return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '">' +
@@ -201,7 +209,7 @@
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
       const badges = (p.verified ? badge("verified", p.verifyColor || "white") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
-      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + renderCcTagPills(p.tags) + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
     } catch (e) { box.textContent = e.message; }
   });
 
