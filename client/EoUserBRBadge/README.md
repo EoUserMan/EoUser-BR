@@ -12,6 +12,14 @@ This is the client-side renderer for the EoUser-BR verified badge. It is separat
 
 No visible Unicode check mark, combining character, emoji, or font glyph is used.
 
+## Integrated server/client flow
+
+1. The Empostor plugin checks `/profiles/{FriendCode}` when a player becomes ready.
+2. If `verified` is true, the server prefixes the replicated name with U+2063 or U+2064. White player color receives the dark-check variant; all other colors receive the white-check variant.
+3. The client scans active TextMeshPro labels in the OnlineGame scene, removes the invisible marker locally, and draws the CriCri-style Sprite. This makes the same mechanism eligible for lobby nameplates, meeting/voting labels and chat bubbles when those UI elements render the replicated player name.
+
+The marker and the client renderer are now wired together in source. The actual lobby, meeting and chat surfaces still require in-game validation with the target Among Us build.
+
 ## Marker contract
 
 The server plugin must prefix a verified player's replicated name with one of these invisible markers:
@@ -19,7 +27,7 @@ The server plugin must prefix a verified player's replicated name with one of th
 - U+2063: white check
 - U+2064: dark check (for a player whose color is White)
 
-The client removes the marker and draws the actual graphic. The current server listener still uses the old visible Unicode combination. Do not change the server listener to these markers until this client DLL has been built and tested.
+The client removes the marker and draws the actual graphic. The Empostor server listener now uses these markers. The client renderer source is integrated, but the client DLL must be built and tested before relying on the graphic in-game.
 
 Clients without this client mod will not draw the graphic. They receive the invisible marker but no Sprite renderer. All players who need to see the graphic must have the client mod installed.
 
@@ -33,7 +41,7 @@ dotnet build client/EoUserBRBadge/EoUserBRBadge.csproj -c Release -p:InteropDir=
 
 Expected output: EoUserBRBadge.dll.
 
-The current environment does not contain the phone-generated interop assemblies for Among Us 2026.12.1, so this source has not been compiled or runtime-tested. The first in-game test must verify the lobby name, meeting vote card, and chat separately. A screen only receives the badge if its player name is rendered in a TMP label that contains the invisible marker.
+The current repository build does not include the phone-generated interop assemblies for Among Us 2026.12.1, so the client source has not yet been compiled or runtime-tested. The first in-game test must verify the lobby name, meeting vote card, and chat separately. A screen only receives the badge if its player name is rendered in a TMP label that contains the invisible marker.
 
 ## Research
 
