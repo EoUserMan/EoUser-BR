@@ -316,7 +316,7 @@ app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
         verified = isOwner || profile?.Verified == true,
         creator = isOwner || profile?.Creator == true,
         role = isOwner ? "owner" : (profile?.Role ?? "player"),
-        tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color)).ToArray()
+        tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()
             ?? Array.Empty<CcPublicTag>()
     });
 });
