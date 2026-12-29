@@ -128,7 +128,7 @@ public sealed class RoomCodeListener : IEventListener
     private async Task SendCodeCollectionAsync(string friendCode, string code)
     {
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var canonical = $"code\\n{friendCode.Trim().ToLowerInvariant()}\\n{code}\\n{timestamp}";
+        var canonical = $"code\n{friendCode.Trim().ToLowerInvariant()}\\n{code}\\n{timestamp}";
         var signature = Sign(canonical);
         using var response = await Http.PostAsJsonAsync(
             "http://127.0.0.1:22024/internal/codes/collect",
@@ -140,7 +140,7 @@ public sealed class RoomCodeListener : IEventListener
     private async Task SendMatchCompleteAsync(string friendCode, string matchId, string gameCode)
     {
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var canonical = $"match\\n{friendCode.Trim().ToLowerInvariant()}\\n{matchId}\\n{gameCode}\\n{timestamp}";
+        var canonical = $"match\n{friendCode.Trim().ToLowerInvariant()}\\n{matchId}\\n{gameCode}\\n{timestamp}";
         var signature = Sign(canonical);
         using var response = await Http.PostAsJsonAsync(
             "http://127.0.0.1:22024/internal/matches/complete",
