@@ -7,7 +7,7 @@
   const tokenKey = "eouserbr_admin_token";
   const identityInfoKey = "eouserbr_site_identity_info";
   const SUPABASE_URL = "https://esbykzqgrdfpivanbzui.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "["sb_publishable_", "AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU"].join("")";
+  const SUPABASE_PUBLISHABLE_KEY = ["sb_publishable_", "AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU"].join("");
   const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) || null;
