@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0e">
+<meta name="description" content="Adicione a região EoUser-BR ao Among Us.">
+<title>Instalar EoUser-BR</title>
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#090a0e;--panel:#11141b;--line:#2a303b;--text:#f5f6f8;--muted:#a0a9b7;--accent:#a78bfa;--green:#67d8a1;--max:920px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#242038 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}button{font:inherit;-webkit-tap-highlight-color:transparent}
+.topbar{height:76px;padding:0 max(22px,calc((100vw - var(--max))/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #242832;background:#090a0edb;backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:12px}.brand-mark{height:40px;width:40px;display:grid;place-items:center;border-radius:12px;background:#f5f6f8;color:#090a0e;font-size:16px;font-weight:950;letter-spacing:-1px}.brand b,.brand small{display:block}.brand b{font-size:14px}.brand small{color:#929baa;font-size:9px;letter-spacing:1.4px}.back-link{font-size:12px;color:#b9c0cc}.back-link span{color:var(--accent);padding-left:5px}
+.page{width:min(var(--max),calc(100% - 34px));margin:0 auto}.intro{padding:66px 0 30px}.eyebrow{font-size:10px;letter-spacing:2px;font-weight:850;color:#adb6c4;display:flex;align-items:center;gap:9px}.live-dot{height:7px;width:7px;border-radius:50%;background:var(--green);box-shadow:0 0 13px #67d8a177}
+h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spacing:-3px}h1 span{color:var(--accent)}.intro-copy{max-width:620px;color:var(--muted);font-size:15px;margin:0}
+.server-card{margin-top:28px;max-width:470px;padding:15px 17px;display:flex;align-items:center;gap:13px;border:1px solid #323847;border-radius:15px;background:linear-gradient(120deg,#171b25,#101219)}.server-icon{width:42px;height:42px;display:grid;place-items:center;background:#29233e;color:#c4b5fd;border-radius:12px}.server-icon svg{width:24px;height:24px}.server-info{flex:1}.server-info b,.server-info span{display:block}.server-info b{font-size:14px}.server-info span{font-size:11px;color:#98a2b0}.server-tag{display:flex;align-items:center;gap:7px;border:1px solid #3a4250;border-radius:30px;padding:5px 9px;color:#bfc7d3;font-size:8px;letter-spacing:1px}.server-tag i{height:6px;width:6px;border-radius:50%;background:var(--green)}
+.install-panel{border:1px solid #323946;border-radius:21px;background:linear-gradient(150deg,#151923,#101218);padding:27px;box-shadow:0 25px 80px #0005}.panel-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px}.panel-heading h2{font-size:25px;letter-spacing:-.8px;margin:7px 0 0}.step-count{font-size:9px;color:#909aaa;letter-spacing:1.2px;padding-bottom:5px}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}.mode-button{display:flex;align-items:center;gap:12px;text-align:left;padding:14px;border-radius:13px;border:1px solid #353d4b;background:#0d1016;color:#c3cad5;cursor:pointer;transition:.18s}.mode-button svg{flex:none;width:23px;height:23px;color:#a6afbd}.mode-button b,.mode-button small{display:block}.mode-button b{font-size:12px;color:#f4f5f8}.mode-button small{font-size:10px;color:#929cab;margin-top:2px}.mode-button.active{border-color:#9a84e7;background:#211c32;box-shadow:inset 0 0 0 1px #9a84e733}.mode-button.active svg{color:#c4b5fd}
+.flow{animation:appear .2s ease}.hidden{display:none!important}.steps{list-style:none;margin:0;padding:0;display:grid;gap:0}.step{display:grid;grid-template-columns:32px 1fr;gap:14px;padding:18px 0;border-top:1px solid #282e38}.step:first-child{border-top:0;padding-top:4px}.step-number{width:29px;height:29px;border:1px solid #47415e;border-radius:50%;display:grid;place-items:center;color:#d3c8ff;background:#211c32;font-size:11px;font-weight:850}.step-content b{font-size:13px}.step-content p{font-size:12px;color:#a1aab8;margin:4px 0 12px;max-width:650px}
+.button{min-height:43px;border:1px solid transparent;border-radius:10px;padding:10px 15px;display:inline-flex;align-items:center;justify-content:center;gap:13px;font-size:12px;font-weight:800;cursor:pointer;transition:.16s}.button:hover{transform:translateY(-1px)}.button:focus-visible,.mode-button:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}.button-light{background:#f4f4f6;color:#101218}.button-outline{border-color:#485160;background:#171c25;color:#f5f6f8}.small-button{min-height:35px;padding:7px 11px;font-size:11px}
+.inline-status{min-height:16px;margin:7px 0 0!important;color:#a8b2c0!important;font-size:10px!important}.global-status{margin-top:19px;padding:12px 14px;border:1px solid #323946;border-radius:11px;background:#0c0f14;display:flex;align-items:center;gap:10px;color:#abb4c1;font-size:11px}.status-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#a78bfa}.global-status.success .status-dot{background:var(--green)}.global-status.error .status-dot{background:#ff777e}
+.help-panel{display:flex;align-items:flex-start;gap:13px;margin:18px 0 36px;padding:17px;border:1px solid #2d3440;border-radius:14px;background:#101319}.help-icon{flex:none;width:25px;height:25px;border:1px solid #5b4f80;border-radius:50%;display:grid;place-items:center;color:#c4b5fd;font-size:13px;font-weight:850}.help-panel b{font-size:12px}.help-panel p{margin:5px 0 0;color:#9ba5b4;font-size:11px}.help-panel .notice{color:#848f9e;font-size:10px}
+.page-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 0 28px;border-top:1px solid #242a34;color:#7f8998;font-size:10px}.page-footer a{color:#c5b7ff}
+@keyframes appear{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:620px){.topbar{height:68px;padding:0 17px}.page{width:calc(100% - 28px)}.intro{padding:48px 0 24px}h1{font-size:44px;letter-spacing:-2.4px}.intro-copy{font-size:13px}.install-panel{padding:19px 16px;border-radius:17px}.panel-heading h2{font-size:22px}.mode-switch{grid-template-columns:1fr;gap:8px}.mode-button{padding:12px}.step{grid-template-columns:28px 1fr;gap:10px;padding:16px 0}.step-number{height:27px;width:27px}.page-footer{align-items:flex-start;flex-direction:column;gap:7px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../" aria-label="Voltar ao site EoUser-BR"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>REGIÃO DA COMUNIDADE</small></span></a>
+  <a class="back-link" href="../">Voltar ao site <span aria-hidden="true">↗</span></a>
+</header>
+<main class="page">
+  <section class="intro">
+    <div class="eyebrow"><span class="live-dot"></span> INSTALAÇÃO DA REGIÃO</div>
+    <h1>Adicione <span>EoUser-BR</span><br>ao seu Among Us.</h1>
+    <p class="intro-copy">Siga os passos abaixo para colocar a região na lista do jogo. Você só precisa fazer isso uma vez neste aparelho.</p>
+    <div class="server-card">
+      <div class="server-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.5"/><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21" stroke="currentColor" stroke-width="1.5"/></svg></div>
+      <div class="server-info"><b>EoUser-BR</b><span>Servidor brasileiro da comunidade</span></div>
+      <span class="server-tag"><i></i> REGIÃO</span>
+    </div>
+  </section>
+  <section class="install-panel" aria-labelledby="install-title">
+    <div class="panel-heading"><div><div class="eyebrow">ESCOLHA O MÉTODO</div><h2 id="install-title">Como você prefere?</h2></div><span class="step-count">ANDROID / IOS</span></div>
+    <div class="mode-switch" role="group" aria-label="Método de instalação">
+      <button class="mode-button active" id="notifyMode" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><b>Com notificação</b><small>Receba um aviso para voltar ao site</small></span>
+      </button>
+      <button class="mode-button" id="quietMode" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10 18h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span><b>Sem notificação</b><small>Volte ao site e toque no botão</small></span>
+      </button>
+    </div>
+    <div class="flow" id="notificationFlow">
+      <ol class="steps">
+        <li class="step"><span class="step-number">1</span><div class="step-content"><b>Permita as notificações</b><p>O navegador pedirá autorização para mostrar um aviso enquanto o Among Us estiver aberto.</p><button class="button button-outline" id="allowNotifications" type="button">Permitir notificações <span>→</span></button><p class="inline-status" id="permissionStatus" role="status">A autorização ainda não foi solicitada.</p></div></li>
+        <li class="step"><span class="step-number">2</span><div class="step-content"><b>Abra o Among Us</b><p>Toque no botão e confirme a abertura do jogo, caso o navegador pergunte.</p><button class="button button-light" id="launchWithNotification" type="button">Abrir o Among Us <span>↗</span></button></div></li>
+        <li class="step"><span class="step-number">3</span><div class="step-content"><b>Volte pelo aviso</b><p>Em aproximadamente 15 segundos, o navegador tentará mostrar uma notificação. Toque nela para voltar a esta página.</p><button class="button button-outline small-button" id="resendNotification" type="button">Mandar a notificação de novo</button></div></li>
+        <li class="step"><span class="step-number">4</span><div class="step-content"><b>Adicione a região</b><p>Com o Among Us aberto ou em segundo plano, toque abaixo para enviar novamente os dados da região.</p><button class="button button-light" id="addWithNotification" type="button">Adicionar no jogo <span>↗</span></button></div></li>
+      </ol>
+    </div>
+    <div class="flow hidden" id="quietFlow">
+      <ol class="steps">
+        <li class="step"><span class="step-number">1</span><div class="step-content"><b>Abra o Among Us</b><p>Toque no botão e confirme a abertura do jogo, caso o navegador pergunte.</p><button class="button button-light" id="launchWithoutNotification" type="button">Abrir o Among Us <span>↗</span></button></div></li>
+        <li class="step"><span class="step-number">2</span><div class="step-content"><b>Volte para esta página</b><p>Deixe o Among Us em segundo plano e retorne ao navegador sem fechar o jogo.</p></div></li>
+        <li class="step"><span class="step-number">3</span><div class="step-content"><b>Adicione a região</b><p>Toque no botão para enviar os dados da região ao Among Us.</p><button class="button button-light" id="addWithoutNotification" type="button">Adicionar no jogo <span>↗</span></button></div></li>
+      </ol>
+    </div>
+    <div class="global-status" id="globalStatus" role="status" aria-live="polite"><span class="status-dot"></span><span>Escolha um método e siga as etapas.</span></div>
+  </section>
+  <section class="help-panel">
+    <div class="help-icon" aria-hidden="true">i</div>
+    <div><b>A região não apareceu?</b><p>Abra esta página no Chrome ou Safari, não dentro do navegador de outro aplicativo. Deixe o Among Us em segundo plano e toque em <strong>Adicionar no jogo</strong> novamente.</p><p class="notice">A notificação desta página é programada pelo navegador. Para recebê-la, mantenha o Chrome/Safari ativo em segundo plano; se o Android encerrar o navegador, use a opção sem notificação.</p></div>
+  </section>
+  <footer class="page-footer"><span>© <span id="year"></span> EoUser-BR</span><span>Projeto independente da comunidade Among Us.</span><a href="../">Site principal</a></footer>
+</main>
+<script>
+(() => {
+  "use strict";
+  const SERVER_NAME = "EoUser-BR";
+  const SERVER_HOST = "https://eouser-br.duckdns.org";
+  // Endpoint HTTPS publico do Empostor; 20992 e a porta UDP do jogo.
+  const SERVER_PORT = "20991";
+  const DELAY = 15000;
+  const STORAGE_KEY = "eouserbr_install_notification_at";
+  const $ = id => document.getElementById(id);
+  let mode = "notification";
+  let timer = null;
+  let registrationPromise = null;
+  const params = new URLSearchParams({servername:SERVER_NAME,serverport:SERVER_PORT,serverip:SERVER_HOST,usedtls:"false"});
+  const gameLink = "amongus://init?" + params.toString();
+
+  function setStatus(message, type="") {
+    const el=$("globalStatus");
+    el.className="global-status"+(type?" "+type:"");
+    el.lastElementChild.textContent=message;
+  }
+  function setPermissionStatus(message,type="") {
+    const el=$("permissionStatus");
+    el.textContent=message;
+    el.style.color=type==="error"?"#ff9b9f":type==="success"?"#8ee3b4":"";
+  }
+  function selectMode(next) {
+    mode=next;
+    const notify=next==="notification";
+    $("notifyMode").classList.toggle("active",notify);
+    $("quietMode").classList.toggle("active",!notify);
+    $("notifyMode").setAttribute("aria-pressed",String(notify));
+    $("quietMode").setAttribute("aria-pressed",String(!notify));
+    $("notificationFlow").classList.toggle("hidden",!notify);
+    $("quietFlow").classList.toggle("hidden",notify);
+    setStatus(notify?"Modo com notificação selecionado.":"Modo sem notificação selecionado.");
+  }
+  function registerSW() {
+    if(!("serviceWorker" in navigator)) return Promise.reject(new Error("Este navegador não oferece suporte a notificações."));
+    if(!registrationPromise) registrationPromise=navigator.serviceWorker.register("./sw.js",{scope:"./"}).then(()=>navigator.serviceWorker.ready);
+    return registrationPromise;
+  }
+  async function allowNotifications() {
+    if(!("Notification" in window)) {
+      setPermissionStatus("Este navegador não oferece notificações. Use Sem notificação.","error");
+      setStatus("Notificações indisponíveis neste navegador.","error");
+      return;
+    }
+    try {
+      const permission=await Notification.requestPermission();
+      if(permission!=="granted") {
+        setPermissionStatus("Permissão não concedida. Você ainda pode instalar sem notificações.","error");
+        setStatus("Permissão de notificação não concedida.","error");
+        return;
+      }
+      await registerSW();
+      setPermissionStatus("Notificações permitidas neste navegador.","success");
+      setStatus("Tudo certo. Agora abra o Among Us.","success");
+    } catch(error) {
+      setPermissionStatus(error.message||"Não foi possível ativar as notificações.","error");
+      setStatus("Não foi possível ativar as notificações. Use o modo sem notificação.","error");
+    }
+  }
+  async function showNotification() {
+    localStorage.removeItem(STORAGE_KEY);
+    if(!("Notification" in window)||Notification.permission!=="granted") return;
+    try {
+      const reg=await registerSW();
+      await reg.showNotification("EoUser-BR está pronta!",{
+        body:"Volte para esta página e toque em “Adicionar no jogo”.",
+        icon:"../assets/logo.svg",badge:"../assets/logo.svg",
+        tag:"eouser-br-install",renotify:true,
+        data:{url:new URL("./?from=notification",location.href).href}
+      });
+      setStatus("Notificação enviada. Toque nela para voltar e continuar.","success");
+    } catch {
+      setStatus("Não foi possível mostrar a notificação. Volte ao site e toque em Adicionar no jogo.","error");
+    }
+  }
+  function scheduleNotification() {
+    if(!("Notification" in window)||Notification.permission!=="granted") {
+      setStatus("Ative as notificações primeiro ou continue pelo modo sem notificação.","error");
+      return;
+    }
+    const due=Date.now()+DELAY;
+    localStorage.setItem(STORAGE_KEY,String(due));
+    if(timer) clearTimeout(timer);
+    timer=setTimeout(showNotification,DELAY);
+    setStatus("Aviso programado. O navegador tentará notificar você em cerca de 15 segundos.","success");
+  }
+  function resumePendingNotification() {
+    const due=Number(localStorage.getItem(STORAGE_KEY)||0);
+    if(!due||!("Notification" in window)||Notification.permission!=="granted") return;
+    const remaining=due-Date.now();
+    if(timer) clearTimeout(timer);
+    if(remaining<=0) showNotification();
+    else timer=setTimeout(showNotification,remaining);
+  }
+  function openGame() {
+    if(mode==="notification"&&("Notification" in window)&&Notification.permission==="granted") scheduleNotification();
+    else if(mode==="notification") setStatus("Abrindo o jogo. Para receber o aviso, permita as notificações antes.","error");
+    else setStatus("Abrindo o Among Us. Depois volte a esta página para adicionar a região.","success");
+    location.href=gameLink;
+  }
+
+  $("notifyMode").addEventListener("click",()=>selectMode("notification"));
+  $("quietMode").addEventListener("click",()=>selectMode("quiet"));
+  $("allowNotifications").addEventListener("click",allowNotifications);
+  $("launchWithNotification").addEventListener("click",()=>{mode="notification";openGame();});
+  $("addWithNotification").addEventListener("click",()=>{mode="notification";openGame();});
+  $("launchWithoutNotification").addEventListener("click",()=>{mode="quiet";openGame();});
+  $("addWithoutNotification").addEventListener("click",()=>{mode="quiet";openGame();});
+  $("resendNotification").addEventListener("click",scheduleNotification);
+  $("year").textContent=new Date().getFullYear();
+
+  if(new URLSearchParams(location.search).get("from")==="notification") {
+    setStatus("Você voltou pela notificação. Toque em Adicionar no jogo para continuar.","success");
+    window.addEventListener("load",()=>$("addWithNotification").scrollIntoView({behavior:"smooth",block:"center"}),{once:true});
+  }
+  registerSW().catch(()=>{});
+  resumePendingNotification();
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")resumePendingNotification();});
+  window.addEventListener("pageshow",resumePendingNotification);
+})();
+</script>
+</body>
+</html>
