@@ -7,12 +7,48 @@
   const tokenKey = "eouserbr_admin_token";
   const identityKey = "eouserbr_site_identity";
   const identityInfoKey = "eouserbr_site_identity_info";
+  const SUPABASE_URL = "https://esbykzqgrdfpivanbzui.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU";
+  const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  }) || null;
   const getToken = () => sessionStorage.getItem(tokenKey) || "";
-  const getIdentityToken = () => sessionStorage.getItem(identityKey) || "";
+  const getIdentityToken = () => localStorage.getItem(identityKey) || "";
   const getIdentityInfo = () => {
-    try { return JSON.parse(sessionStorage.getItem(identityInfoKey) || "null"); }
+    try { return JSON.parse(localStorage.getItem(identityInfoKey) || "null"); }
     catch { return null; }
   };
+  if (supabaseClient) {
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) localStorage.setItem(identityKey, session.access_token);
+      else localStorage.removeItem(identityKey);
+    });
+  }
+  async function ensureSupabaseSession() {
+    if (!supabaseClient) throw new Error("Não foi possível carregar o cliente Supabase. Atualize a página e tente novamente.");
+    let { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    let session = data.session;
+    if (!session) {
+      const result = await supabaseClient.auth.signInAnonymously();
+      if (result.error) {
+        throw new Error("O Supabase não aceitou a sessão anônima. Ative Auth > Providers > Anonymous no projeto e tente novamente. " + result.error.message);
+      }
+      session = result.data.session;
+    }
+    if (!session?.access_token) throw new Error("O Supabase não retornou uma sessão válida.");
+    localStorage.setItem(identityKey, session.access_token);
+    return session;
+  }
+  async function getSupabaseAccessToken() {
+    if (!supabaseClient) throw new Error("Cliente Supabase indisponível.");
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    const accessToken = data.session?.access_token || "";
+    if (!accessToken) throw new Error("Sua sessão não está ativa. Digite /site novamente no jogo.");
+    localStorage.setItem(identityKey, accessToken);
+    return accessToken;
+  }
   const setFeedback = (id, message, error = false) => {
     const el = $(id); if (!el) return;
     el.textContent = message; el.classList.toggle("error", error);
@@ -46,8 +82,7 @@
   };
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   async function accountRequest(path, options = {}) {
-    const identityToken = getIdentityToken();
-    if (!identityToken) throw new Error("Entre na sua conta usando o comando /site no jogo.");
+    const identityToken = await getSupabaseAccessToken();
     const headers = new Headers(options.headers || {});
     headers.set("Authorization", "Bearer " + identityToken);
     return request(path, { ...options, headers });
@@ -179,7 +214,7 @@
     const panel = $("accountPanel");
     if (!disconnected || !panel) return;
 
-    if (!getIdentityToken()) {
+    if (!getIdentityInfo()) {
       disconnected.classList.remove("hidden");
       panel.classList.add("hidden");
       return;
@@ -243,9 +278,10 @@
     }
   });
 
-  $("accountLogout")?.addEventListener("click", () => {
-    sessionStorage.removeItem(identityKey);
-    sessionStorage.removeItem(identityInfoKey);
+  $("accountLogout")?.addEventListener("click", async () => {
+    try { await supabaseClient?.auth.signOut(); } catch { }
+    localStorage.removeItem(identityKey);
+    localStorage.removeItem(identityInfoKey);
     $("accountPanel")?.classList.add("hidden");
     $("accountDisconnected")?.classList.remove("hidden");
     $("accountDisconnected").innerHTML = '<b>Conta desconectada</b><p>Digite /site em uma sala da região EoUser-BR para entrar novamente.</p>';
@@ -265,14 +301,14 @@
   $("adminLoginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = {
-      identityToken: getIdentityToken(),
-      password: String(new FormData(form).get("password") || "")
-    };
-    if (!data.identityToken) return setFeedback("adminLoginFeedback", "Entre pelo link privado gerado pelo comando #site.", true);
+    const password = String(new FormData(form).get("password") || "");
     const button = form.querySelector("button"); button.disabled = true;
     try {
-      const result = await request("/admin/login", { method:"POST", body:JSON.stringify(data) });
+      const identityToken = await getSupabaseAccessToken();
+      const result = await request("/admin/login", {
+        method:"POST",
+        body:JSON.stringify({ identityToken, password })
+      });
       sessionStorage.setItem(tokenKey, result.token);
       showAdminDashboard(true); setFeedback("adminLoginFeedback", "");
       await loadAdminTab("overview"); toast("Acesso administrativo autorizado.");
@@ -433,7 +469,7 @@
   });
   function ownerIdentity() {
     const info = getIdentityInfo();
-    return !!(info && info.owner && getIdentityToken());
+    return !!(info && info.owner);
   }
 
   function activateTab(tab) {
@@ -474,8 +510,17 @@
         const identity = await request("/tickets/exchange", {
           method:"POST", body:JSON.stringify({ ticket })
         });
-        sessionStorage.setItem(identityKey, identity.identityToken);
-        sessionStorage.setItem(identityInfoKey, JSON.stringify(identity));
+        const session = await ensureSupabaseSession();
+        const { data: binding, error: bindingError } = await supabaseClient.functions.invoke(
+          "bind-eouser-identity",
+          { body: { identityToken: identity.identityToken } }
+        );
+        if (bindingError) throw new Error(bindingError.message || "Não foi possível vincular sua conta ao Supabase.");
+        if (!binding?.ok) throw new Error(binding?.error || "O Supabase não confirmou o vínculo da conta.");
+        const savedIdentity = { ...identity, friendCode: binding.friendCode || identity.friendCode };
+        delete savedIdentity.identityToken;
+        localStorage.setItem(identityKey, session.access_token);
+        localStorage.setItem(identityInfoKey, JSON.stringify(savedIdentity));
         url.searchParams.delete("t");
         history.replaceState(null, "", url.pathname + url.hash);
         if (identity.owner) {
@@ -497,18 +542,17 @@
       }
     } else {
       const info = getIdentityInfo();
-      if (info && info.owner && getIdentityToken()) {
+      if (info && info.owner) {
         $("admin").classList.remove("hidden");
         $("ownerAdminNav")?.classList.remove("hidden");
         if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
       }
-      if (getIdentityToken()) loadAccount();
+      if (info) await loadAccount();
     }
     activateFromHash();
   }
 
   if (getToken() && ownerIdentity()) { showAdminDashboard(true); loadAdminTab("overview"); }
-  if (getIdentityToken()) loadAccount();
   $("year").textContent = new Date().getFullYear();
   refreshPublic();
   setInterval(refreshPublic, 20000);
