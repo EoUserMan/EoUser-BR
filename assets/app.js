@@ -605,10 +605,18 @@
     const info = getIdentityInfo();
     return !!(info && info.owner);
   }
+  function ccIdentity() {
+    const info = getIdentityInfo();
+    return !!(info && (info.creator || info.owner || info.role === "owner"));
+  }
+  function syncRoleNavigation() {
+    $("ccPanelNav")?.classList.toggle("hidden", !ccIdentity());
+    $("ownerAdminNav")?.classList.toggle("hidden", !ownerIdentity());
+  }
 
   function activateTab(tab) {
     const id = tab || "inicio";
-    if (id === "admin" && !ownerIdentity()) {
+    if ((id === "admin" && !ownerIdentity()) || (id === "cc-panel" && !ccIdentity())) {
       document.querySelectorAll("main > section").forEach(section => section.classList.toggle("hidden", section.id !== "inicio"));
       return;
     }
@@ -629,10 +637,12 @@
     const id = link.getAttribute("href").slice(1);
     if (!$(id)) return;
     if (id === "admin" && !ownerIdentity()) return;
+    if (id === "cc-panel" && !ccIdentity()) return;
     event.preventDefault();
     history.replaceState(null, "", "#" + id);
     activateTab(id);
     if (id === "minha-conta") loadAccount();
+    if (id === "cc-panel") loadCcPanel();
     $("mainNav")?.classList.remove("open");
   });
 
@@ -654,14 +664,19 @@
         const savedIdentity = { ...identity, friendCode: binding.friendCode || identity.friendCode };
         delete savedIdentity.identityToken;
         localStorage.setItem(identityInfoKey, JSON.stringify(savedIdentity));
+        syncRoleNavigation();
         url.searchParams.delete("t");
         history.replaceState(null, "", url.pathname + url.hash);
         if (identity.owner) {
           $("admin").classList.remove("hidden");
-          $("ownerAdminNav")?.classList.remove("hidden");
           history.replaceState(null, "", "#admin");
           activateTab("admin");
           toast("Identidade do proprietário confirmada. Digite sua senha.");
+        } else if (identity.creator) {
+          history.replaceState(null, "", "#cc-panel");
+          activateTab("cc-panel");
+          await loadCcPanel();
+          toast("Conta CC conectada: " + (identity.displayName || identity.friendCode));
         } else {
           history.replaceState(null, "", "#minha-conta");
           activateTab("minha-conta");
@@ -675,16 +690,18 @@
       }
     } else {
       const info = getIdentityInfo();
+      syncRoleNavigation();
       if (info && info.owner) {
         $("admin").classList.remove("hidden");
-        $("ownerAdminNav")?.classList.remove("hidden");
         if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
       }
       if (info) await loadAccount();
+      if (info && (info.creator || info.owner || info.role === "owner")) loadCcPanel();
     }
     activateFromHash();
   }
 
+  syncRoleNavigation();
   if (getToken() && ownerIdentity()) { showAdminDashboard(true); loadAdminTab("overview"); }
   $("year").textContent = new Date().getFullYear();
   refreshPublic();
