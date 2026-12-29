@@ -32,8 +32,6 @@ internal sealed class BadgeOverlay : MonoBehaviour
     private readonly HashSet<int> _seen = new();
     private float _nextScan;
 
-    public BadgeOverlay(IntPtr ptr) : base(ptr) { }
-
     private void Update()
     {
         if (Time.unscaledTime < _nextScan)
