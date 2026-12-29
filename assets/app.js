@@ -131,7 +131,10 @@
       '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
   }
 
+  let roomsLoading = false;
   async function loadRooms() {
+    if (roomsLoading) return;
+    roomsLoading = true;
     const list = $("roomsList");
     const homeList = $("homeRoomsList");
     if (!list && !homeList) return;
@@ -153,7 +156,11 @@
       const message = '<div class="empty-state">Não foi possível carregar as salas agora. ' + esc(e.message) + '</div>';
       if (list) list.innerHTML = message;
       if (homeList) homeList.innerHTML = message;
-      if ($("roomsUpdated")) $("roomsUpdated").textContent = "A conexão será tentada novamente automaticamente.";
+      if ($("roomsUpdated")) $("roomsUpdated").textContent = e.message.includes("429")
+        ? "O servidor limitou as consultas. Tentaremos novamente em instantes."
+        : "A conexão será tentada novamente automaticamente.";
+    } finally {
+      roomsLoading = false;
     }
   }
   async function refreshPublic() { await Promise.all([loadPublicStatus(), loadRooms()]); }
@@ -543,6 +550,6 @@
   if (getToken() && ownerIdentity()) { showAdminDashboard(true); loadAdminTab("overview"); }
   $("year").textContent = new Date().getFullYear();
   refreshPublic();
-  setInterval(refreshPublic, 20000);
+  setInterval(refreshPublic, 45000);
   exchangeSiteTicket();
 })();
