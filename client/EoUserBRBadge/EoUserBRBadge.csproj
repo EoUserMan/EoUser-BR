@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -9,19 +9,16 @@
     <Version>0.1.0</Version>
     <DebugType>none</DebugType>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <InteropDir Condition="'$(InteropDir)' == ''">$(USERPROFILE)\Downloads\eouserbr\interop</InteropDir>
-    <BepInExCore Condition="'$(BepInExCore)' == ''">$(USERPROFILE)\Downloads\eouserbr\BepInEx\core</BepInExCore>
   </PropertyGroup>
+
   <ItemGroup>
-    <Reference Include="BepInEx.Core"><HintPath>$(BepInExCore)\BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(BepInExCore)\BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(BepInExCore)\Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Il2Cppmscorlib"><HintPath>$(InteropDir)\interop\Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Assembly-CSharp"><HintPath>$(InteropDir)\interop\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.CoreModule"><HintPath>$(InteropDir)\interop\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.SceneManagementModule"><HintPath>$(InteropDir)\interop\UnityEngine.SceneManagementModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.UIModule"><HintPath>$(InteropDir)\interop\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.UI"><HintPath>$(InteropDir)\interop\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Unity.TextMeshPro"><HintPath>$(InteropDir)\interop\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+    <PackageReference Include="BepInEx.Unity.IL2CPP"
+                      Version="6.0.0-be.794"
+                      IncludeAssets="compile"
+                      PrivateAssets="all" />
+    <PackageReference Include="AmongUs.GameLibs.Android"
+                      Version="2026.9.29"
+                      IncludeAssets="compile"
+                      PrivateAssets="all" />
   </ItemGroup>
 </Project>
