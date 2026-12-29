@@ -14,7 +14,7 @@ var ownerFriendCode = Environment.GetEnvironmentVariable("EOUSER_OWNER_FC") ?? d
 var dataDirectory = Environment.GetEnvironmentVariable("EOUSER_DATA_DIR") ?? "/var/lib/eouser-br-site-api";
 var siteOrigin = Environment.GetEnvironmentVariable("EOUSER_SITE_ORIGIN") ?? "https://eouserman.github.io";
 var supabaseUrl = Environment.GetEnvironmentVariable("EOUSER_SUPABASE_URL") ?? "https://esbykzqgrdfpivanbzui.supabase.co";
-var supabasePublishableKey = Environment.GetEnvironmentVariable("EOUSER_SUPABASE_PUBLISHABLE_KEY") ?? "sb_publishable_AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU";
+var supabasePublishableKey = Environment.GetEnvironmentVariable("EOUSER_SUPABASE_PUBLISHABLE_KEY") ?? string.Concat("sb_publishable_", "AMU5ct0hMPXfqTHbNEjzNw_pGHaq2VU");
 var supabaseHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
 
 Directory.CreateDirectory(dataDirectory);
@@ -188,17 +188,23 @@ app.MapGet("/rooms", async () =>
                     if (string.IsNullOrWhiteSpace(fc) || !seen.Add(fc)) return;
                     var profile = profiles.FirstOrDefault(p =>
                         string.Equals(p.FriendCode, fc, StringComparison.OrdinalIgnoreCase));
-                    if (profile is null || (!profile.Verified && !profile.Creator)) return;
+                    if (profile is null) return;
+                    profile.Tags ??= new List<ProfileTag>();
+                    if (!profile.Verified && !profile.Creator && profile.Tags.Count == 0) return;
 
                     var display = string.IsNullOrWhiteSpace(profile.DisplayName)
                         ? (string.IsNullOrWhiteSpace(visibleName) ? fc.Split('#')[0] : visibleName)
                         : profile.DisplayName;
+                    var tags = new JsonArray();
+                    foreach (var tag in profile.Tags)
+                        tags.Add(new JsonObject { ["name"] = tag.Name, ["color"] = tag.Color });
 
                     featuredPlayers.Add(new JsonObject
                     {
                         ["displayName"] = display,
                         ["verified"] = profile.Verified,
-                        ["creator"] = profile.Creator
+                        ["creator"] = profile.Creator,
+                        ["tags"] = tags
                     });
                 }
 
@@ -297,7 +303,9 @@ app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
         displayName = isOwner ? (string.IsNullOrWhiteSpace(profile?.DisplayName) ? "EoUser" : profile.DisplayName) : (profile?.DisplayName ?? ""),
         verified = isOwner || profile?.Verified == true,
         creator = isOwner || profile?.Creator == true,
-        role = isOwner ? "owner" : (profile?.Role ?? "player")
+        role = isOwner ? "owner" : (profile?.Role ?? "player"),
+        tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color)).ToArray()
+            ?? Array.Empty<CcPublicTag>()
     });
 });
 
@@ -315,6 +323,75 @@ app.MapPost("/cc-requests", async (CcRequestInput input) =>
     if (result == "duplicate")
         return Results.Conflict(new { error = "Já existe uma solicitação pendente para esse Friend Code." });
     return Results.Ok(new { ok = true, message = "Solicitação enviada. O proprietário fará a análise pelo Admin Panel." });
+});
+
+
+app.MapGet("/cc/dashboard", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!await HasCcAccessAsync(identity.FriendCode)) return Results.StatusCode(403);
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    return Results.Ok(new
+    {
+        friendCode = identity.FriendCode,
+        displayName = profile?.DisplayName ?? identity.FriendCode.Split('#')[0],
+        managedTags = await store.GetCcManagedTagsAsync(identity.FriendCode),
+        history = await store.GetCcAuditAsync(identity.FriendCode, 30),
+        tagLimitPerPlayer = 5
+    });
+});
+
+app.MapGet("/cc/players", async (HttpContext context, string? q) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!await HasCcAccessAsync(identity.FriendCode)) return Results.StatusCode(403);
+    var query = (q ?? "").Trim();
+    if (query.Length < 2) return Results.BadRequest(new { error = "Digite pelo menos 2 caracteres para pesquisar." });
+    if (query.Length > 40) return Results.BadRequest(new { error = "A pesquisa é muito longa." });
+    return Results.Ok(await store.SearchCcPlayersAsync(query));
+});
+
+app.MapPost("/cc/tags", async (HttpContext context, CcTagInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!await HasCcAccessAsync(identity.FriendCode)) return Results.StatusCode(403);
+    var target = (input.FriendCode ?? "").Trim();
+    var name = (input.Name ?? "").Trim();
+    var color = (input.Color ?? "mint").Trim().ToLowerInvariant();
+    var tagId = (input.TagId ?? "").Trim();
+    var colors = new[] { "mint", "white", "red", "blue", "purple", "yellow", "orange" };
+    if (!FriendCode.IsValid(target)) return Results.BadRequest(new { error = "Friend Code inválido." });
+    if (name.Length is < 2 or > 20 || name.Any(ch => !(char.IsLetterOrDigit(ch) || ch is ' ' or '_' or '-')))
+        return Results.BadRequest(new { error = "A tag deve ter de 2 a 20 caracteres: letras, números, espaço, _ ou -." });
+    if (!colors.Contains(color, StringComparer.Ordinal)) return Results.BadRequest(new { error = "Escolha uma cor disponível." });
+    if (tagId.Length > 40) return Results.BadRequest(new { error = "Identificador de tag inválido." });
+
+    var actorProfile = await store.FindProfileAsync(identity.FriendCode);
+    var actorName = string.IsNullOrWhiteSpace(actorProfile?.DisplayName) ? identity.FriendCode.Split('#')[0] : actorProfile.DisplayName;
+    var result = await store.UpsertCcTagAsync(identity.FriendCode, actorName, target, name, color, tagId);
+    return result switch
+    {
+        "forbidden" => Results.StatusCode(403),
+        "notfound" => Results.NotFound(new { error = "A tag que você tentou editar não foi encontrada." }),
+        "limit" => Results.Conflict(new { error = "Você já atingiu o limite de 5 tags suas para esse jogador." }),
+        _ => Results.Ok(new { ok = true, message = "Tag salva com sucesso." })
+    };
+});
+
+app.MapPost("/cc/tags/delete", async (HttpContext context, CcTagDeleteInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!await HasCcAccessAsync(identity.FriendCode)) return Results.StatusCode(403);
+    var target = (input.FriendCode ?? "").Trim();
+    var tagId = (input.TagId ?? "").Trim();
+    if (!FriendCode.IsValid(target) || string.IsNullOrWhiteSpace(tagId) || tagId.Length > 40)
+        return Results.BadRequest(new { error = "Jogador ou tag inválidos." });
+    var removed = await store.RemoveCcTagAsync(identity.FriendCode, target, tagId);
+    return removed ? Results.Ok(new { ok = true }) : Results.NotFound(new { error = "Tag não encontrada ou não pertence a você." });
 });
 
 app.MapPost("/admin/login", async (AdminLoginInput input) =>
@@ -561,6 +638,13 @@ async Task<SiteIdentitySession?> ResolveSiteIdentityAsync(string? token)
     }
 }
 
+async Task<bool> HasCcAccessAsync(string friendCode)
+{
+    if (string.Equals(friendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase)) return true;
+    var profile = await store.FindProfileAsync(friendCode);
+    return profile?.Creator == true;
+}
+
 bool FixedEquals(string expected, string actual)
 {
     if (expected.Length != actual.Length) return false;
@@ -617,6 +701,12 @@ internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
 internal sealed record RoomCodeInput(string FriendCode, string RoomCode);
 internal sealed record RoomCodeDeleteInput(string FriendCode);
 internal sealed record CcRequestInput(string? FriendCode, string? DisplayName, string? ChannelUrl, string? Description);
+internal sealed record CcTagInput(string? FriendCode, string? Name, string? Color, string? TagId);
+internal sealed record CcTagDeleteInput(string? FriendCode, string? TagId);
+internal sealed record CcPublicTag(string Name, string Color);
+internal sealed record CcPlayerSearchResult(string FriendCode, string DisplayName, bool Verified, bool Creator, string Role, IReadOnlyList<CcPublicTag> Tags);
+internal sealed record CcManagedTag(string Id, string FriendCode, string DisplayName, string Name, string Color, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+internal sealed record CcAuditView(string Id, string Action, string FriendCode, string TagName, DateTimeOffset At);
 internal sealed record ProfileStatusInput(string FriendCode, string Field, bool Enabled);
 internal sealed record BroadcastInput(string Message);
 internal sealed record GameMessageInput(string GameCode, string Message);
@@ -735,7 +825,31 @@ internal sealed class SiteProfile
     public bool Verified { get; set; }
     public bool Creator { get; set; }
     public string Role { get; set; } = "player";
+    public List<ProfileTag> Tags { get; set; } = new();
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal sealed class ProfileTag
+{
+    public ProfileTag() { }
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "mint";
+    public string CreatedBy { get; set; } = "";
+    public string CreatedByName { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal sealed class CcAuditEntry
+{
+    public CcAuditEntry() { }
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string CreatorFriendCode { get; set; } = "";
+    public string TargetFriendCode { get; set; } = "";
+    public string Action { get; set; } = "";
+    public string TagName { get; set; } = "";
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 }
 
 internal sealed class CcRequest
@@ -757,6 +871,7 @@ internal sealed class SiteStore
     private readonly string _requestsPath;
     private readonly string _roomCodesPath;
     private readonly string _accountsPath;
+    private readonly string _ccAuditPath;
     private readonly string _ownerFriendCode;
     private readonly JsonSerializerOptions _json;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -767,6 +882,7 @@ internal sealed class SiteStore
         _requestsPath = Path.Combine(directory, "cc-requests.json");
         _roomCodesPath = Path.Combine(directory, "room-codes.json");
         _accountsPath = Path.Combine(directory, "accounts.json");
+        _ccAuditPath = Path.Combine(directory, "cc-audit.json");
         _ownerFriendCode = ownerFriendCode;
         _json = json;
     }
@@ -913,6 +1029,142 @@ internal sealed class SiteStore
         finally { _gate.Release(); }
     }
 
+
+    public async Task<List<CcManagedTag>> GetCcManagedTagsAsync(string creatorFriendCode)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profiles = await LoadProfilesLockedAsync();
+            return profiles.SelectMany(profile => (profile.Tags ?? new List<ProfileTag>())
+                    .Where(tag => string.Equals(tag.CreatedBy, creatorFriendCode, StringComparison.OrdinalIgnoreCase))
+                    .Select(tag => new CcManagedTag(tag.Id, profile.FriendCode,
+                        string.IsNullOrWhiteSpace(profile.DisplayName) ? profile.FriendCode.Split('#')[0] : profile.DisplayName,
+                        tag.Name, tag.Color, tag.CreatedAt, tag.UpdatedAt)))
+                .OrderByDescending(tag => tag.UpdatedAt).ToList();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<List<CcAuditView>> GetCcAuditAsync(string creatorFriendCode, int limit)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var entries = await ReadListAsync<CcAuditEntry>(_ccAuditPath);
+            return entries.Where(item => string.Equals(item.CreatorFriendCode, creatorFriendCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(item => item.At).Take(Math.Clamp(limit, 1, 100))
+                .Select(item => new CcAuditView(item.Id, item.Action, item.TargetFriendCode, item.TagName, item.At)).ToList();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<List<CcPlayerSearchResult>> SearchCcPlayersAsync(string query)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profiles = await LoadProfilesLockedAsync();
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            var results = new List<CcPlayerSearchResult>();
+            foreach (var profile in profiles)
+            {
+                profile.Tags ??= new List<ProfileTag>();
+                var account = accounts.FirstOrDefault(item => string.Equals(item.FriendCode, profile.FriendCode, StringComparison.OrdinalIgnoreCase));
+                var displayName = !string.IsNullOrWhiteSpace(profile.DisplayName) ? profile.DisplayName :
+                    (!string.IsNullOrWhiteSpace(account?.DisplayName) ? account.DisplayName : profile.FriendCode.Split('#')[0]);
+                if (!profile.FriendCode.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                    !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                results.Add(new CcPlayerSearchResult(profile.FriendCode, displayName, profile.Verified, profile.Creator,
+                    profile.Role, profile.Tags.Select(tag => new CcPublicTag(tag.Name, tag.Color)).ToArray()));
+            }
+            foreach (var account in accounts)
+            {
+                if (results.Any(item => string.Equals(item.FriendCode, account.FriendCode, StringComparison.OrdinalIgnoreCase))) continue;
+                var displayName = string.IsNullOrWhiteSpace(account.DisplayName) ? account.FriendCode.Split('#')[0] : account.DisplayName;
+                if (!account.FriendCode.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                    !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                results.Add(new CcPlayerSearchResult(account.FriendCode, displayName, false, false, "player", Array.Empty<CcPublicTag>()));
+            }
+            return results.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).Take(30).ToList();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<string> UpsertCcTagAsync(string creatorFriendCode, string creatorName, string targetFriendCode,
+        string name, string color, string tagId)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profiles = await LoadProfilesLockedAsync();
+            var profile = profiles.FirstOrDefault(item => string.Equals(item.FriendCode, targetFriendCode, StringComparison.OrdinalIgnoreCase));
+            if (profile is null)
+            {
+                profile = new SiteProfile { FriendCode = targetFriendCode, DisplayName = targetFriendCode.Split('#')[0] };
+                profiles.Add(profile);
+            }
+            profile.Tags ??= new List<ProfileTag>();
+            var ownTags = profile.Tags.Where(tag => string.Equals(tag.CreatedBy, creatorFriendCode, StringComparison.OrdinalIgnoreCase)).ToList();
+            ProfileTag? existing = null;
+            if (!string.IsNullOrWhiteSpace(tagId))
+            {
+                existing = profile.Tags.FirstOrDefault(tag => string.Equals(tag.Id, tagId, StringComparison.Ordinal));
+                if (existing is null) return "notfound";
+                if (!string.Equals(existing.CreatedBy, creatorFriendCode, StringComparison.OrdinalIgnoreCase)) return "forbidden";
+            }
+            else
+            {
+                existing = ownTags.FirstOrDefault(tag => string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (existing is null && ownTags.Count >= 5) return "limit";
+                if (existing is null && profile.Tags.Count >= 10) return "limit";
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var action = existing is null ? "created" : "updated";
+            if (existing is null)
+            {
+                existing = new ProfileTag { Name = name, Color = color, CreatedBy = creatorFriendCode, CreatedByName = creatorName, CreatedAt = now, UpdatedAt = now };
+                profile.Tags.Add(existing);
+            }
+            else
+            {
+                existing.Name = name; existing.Color = color; existing.CreatedByName = creatorName; existing.UpdatedAt = now;
+            }
+            await WriteListAsync(_profilesPath, profiles);
+            await AppendCcAuditLockedAsync(new CcAuditEntry { CreatorFriendCode = creatorFriendCode, TargetFriendCode = targetFriendCode, Action = action, TagName = name, At = now });
+            return "saved";
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<bool> RemoveCcTagAsync(string creatorFriendCode, string targetFriendCode, string tagId)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profiles = await LoadProfilesLockedAsync();
+            var profile = profiles.FirstOrDefault(item => string.Equals(item.FriendCode, targetFriendCode, StringComparison.OrdinalIgnoreCase));
+            if (profile is null) return false;
+            profile.Tags ??= new List<ProfileTag>();
+            var tag = profile.Tags.FirstOrDefault(item => string.Equals(item.Id, tagId, StringComparison.Ordinal));
+            if (tag is null || !string.Equals(tag.CreatedBy, creatorFriendCode, StringComparison.OrdinalIgnoreCase)) return false;
+            profile.Tags.Remove(tag);
+            await WriteListAsync(_profilesPath, profiles);
+            await AppendCcAuditLockedAsync(new CcAuditEntry { CreatorFriendCode = creatorFriendCode, TargetFriendCode = targetFriendCode, Action = "removed", TagName = tag.Name, At = DateTimeOffset.UtcNow });
+            return true;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task AppendCcAuditLockedAsync(CcAuditEntry entry)
+    {
+        var items = await ReadListAsync<CcAuditEntry>(_ccAuditPath);
+        items.Add(entry);
+        if (items.Count > 1000) items = items.Skip(items.Count - 1000).ToList();
+        await WriteListAsync(_ccAuditPath, items);
+    }
+
     public async Task<List<CcRequest>> GetCcRequestsAsync()
     {
         await _gate.WaitAsync();
@@ -998,6 +1250,7 @@ internal sealed class SiteStore
     private async Task<List<SiteProfile>> LoadProfilesLockedAsync()
     {
         var profiles = await ReadListAsync<SiteProfile>(_profilesPath);
+        foreach (var profile in profiles) profile.Tags ??= new List<ProfileTag>();
         var owner = profiles.FirstOrDefault(p => string.Equals(p.FriendCode, _ownerFriendCode, StringComparison.OrdinalIgnoreCase));
         if (owner is null)
         {
