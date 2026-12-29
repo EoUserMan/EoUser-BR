@@ -69,18 +69,22 @@ public sealed class SiteChatListener : IEventListener
                 "http://127.0.0.1:22024/internal/tickets",
                 new TicketRequest(token, friendCode, expiresAt, signature));
             if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException($"Ticket API returned {(int)response.StatusCode}.");
+            {
+                var apiError = await response.Content.ReadAsStringAsync();
+                throw new InvalidOperationException(
+                    $"Ticket API returned HTTP {(int)response.StatusCode}: {apiError}");
+            }
 
             var link = $"{SiteIdentity.Website}?t={token}";
             await e.ClientPlayer.Client.DisconnectAsync(
                 DisconnectReason.Custom,
-                $"Para não mostrar o link no chat público, você foi desconectado.\n<color=#55AAFF><link={link}>{link}</link></color>");
+                $"Você foi desconectado para acessar o portal EoUser-BR com segurança.\nO link privado de acesso está abaixo:\n\n<color=#55AAFF><link=\"{link}\">{link}</link></color>");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[EoUser-BR] Could not create private site ticket for {FriendCode}", friendCode);
             await e.PlayerControl.SendChatToPlayerAsync(
-                "EoUser-BR: não foi possível abrir o portal agora. Tente novamente em instantes.",
+                "EoUser-BR: não foi possível gerar seu link privado agora. Tente novamente em instantes.",
                 e.PlayerControl);
         }
     }
