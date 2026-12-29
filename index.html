@@ -17,7 +17,7 @@
     </a>
     <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
     <nav id="mainNav">
-      <a href="#salas">Salas</a><a href="#regiao">Região</a><a href="#ranking">Ranking</a><a href="#criadores">Criadores</a><a href="#perfil">Perfis</a>
+      <a href="#salas">Salas</a><a href="instalar/">Instalar</a><a href="#ranking">Ranking</a><a href="#criadores">Criadores</a><a href="#perfil">Perfis</a>
       <a href="#ajuda">Ajuda</a><a id="ownerAdminNav" class="hidden" href="#admin">Admin Panel <span class="lock-icon">▣</span></a>
     </nav>
   </header>
@@ -30,7 +30,7 @@
         <p>Encontre partidas, consulte perfis e participe da comunidade EoUser-BR.</p>
         <div class="hero-actions">
           <a class="button button-light" href="#salas">Ver salas <span>↗</span></a>
-          <a class="button button-outline" href="#regiao">Como conectar</a>
+          <a class="button button-outline" href="instalar/">Instalar EoUser-BR</a>
         </div>
       </div>
       <div class="hero-panel">
@@ -53,31 +53,6 @@
       </div>
       <div id="roomsList" class="rooms-grid"><div class="empty-state">Carregando salas…</div></div>
       <p class="section-note" id="roomsUpdated">Atualização automática quando a API estiver conectada.</p>
-    </section>
-
-    <section class="section-dark tab-page hidden" id="regiao">
-      <div class="section-wrap section region-layout">
-        <div>
-          <div class="eyebrow">ENTRE NA COMUNIDADE</div><h2>Adicione a região<br> EoUser-BR.</h2>
-          <p>Use os dados abaixo no gerador de região do Empostor e importe a região no Among Us.</p>
-          <div class="region-data">
-            <div><span>ENDEREÇO</span><b>eouser-br.duckdns.org</b><button data-copy="eouser-br.duckdns.org" aria-label="Copiar endereço">⧉</button></div>
-            <div><span>PORTA DE JOGO</span><b>20992 / UDP</b><button data-copy="20992" aria-label="Copiar porta">⧉</button></div>
-            <div><span>NOME DA REGIÃO</span><b>EoUser-BR</b><button data-copy="EoUser-BR" aria-label="Copiar nome">⧉</button></div>
-          </div>
-          <a class="button button-light" href="https://empostor.github.io/" target="_blank" rel="noopener">Documentação Empostor ↗</a>
-        </div>
-        <div class="steps-card">
-          <div class="step-tabs"><button class="step-tab active" data-platform="android">Android</button><button class="step-tab" data-platform="pc">PC</button></div>
-          <div id="androidSteps" class="step-content">
-            <ol><li>Abra o Among Us e chegue ao menu principal.</li><li>Feche o jogo completamente.</li><li>Gere o arquivo da região com os dados EoUser-BR.</li><li>Importe o arquivo seguindo as instruções do gerador para Android.</li><li>Abra o Among Us e selecione EoUser-BR na lista de regiões.</li></ol>
-          </div>
-          <div id="pcSteps" class="step-content hidden">
-            <ol><li>Gere o arquivo de região com os dados EoUser-BR.</li><li>Feche o Among Us.</li><li>Abra a pasta local de dados do Among Us.</li><li>Coloque o arquivo de região na pasta indicada pelo Empostor.</li><li>Abra o jogo e selecione EoUser-BR.</li></ol>
-            <p class="small-muted">A localização da pasta pode variar conforme a versão e a instalação do jogo.</p>
-          </div>
-        </div>
-      </div>
     </section>
 
     <section class="section-wrap section tab-page hidden" id="ranking">
@@ -115,7 +90,7 @@
           <details><summary>O que os comandos /site e #site fazem?</summary><p>Abrem um link privado no motivo da desconexão, evitando publicar o endereço no chat da sala. O link contém um código temporário e de uso único.</p></details>
           <details><summary>O Friend Code é minha senha?</summary><p>Não. Ele é um identificador público do Among Us. A senha do Admin Panel é separada e nunca deve ser compartilhada.</p></details>
           <details><summary>O ícone de verificado aparece dentro do jogo?</summary><p>O site mostra o selo gráfico. Para desenhá-lo no chat, reunião e lista de jogadores do Among Us, também será necessário um mod cliente compatível instalado nos jogadores.</p></details>
-          <details><summary>Como entro em uma sala?</summary><p>Selecione a região EoUser-BR no jogo. Para entrar em uma sala específica, use o código fornecido pelo anfitrião.</p></details>
+          <details><summary>Como adiciono a região?</summary><p>Abra a página Instalar, siga as etapas e escolha EoUser-BR no menu Região do Among Us. Para entrar em uma sala específica, use o código fornecido pelo anfitrião.</p></details>
         </div>
       </div>
     </section>
