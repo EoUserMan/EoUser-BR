@@ -115,11 +115,6 @@
     $("menuToggle").setAttribute("aria-expanded", String(open));
   });
   document.querySelectorAll("#mainNav a").forEach(a => a.addEventListener("click", () => $("mainNav")?.classList.remove("open")));
-  document.querySelectorAll(".step-tab").forEach(btn => btn.addEventListener("click", () => {
-    document.querySelectorAll(".step-tab").forEach(x => x.classList.toggle("active", x === btn));
-    $("androidSteps").classList.toggle("hidden", btn.dataset.platform !== "android");
-    $("pcSteps").classList.toggle("hidden", btn.dataset.platform !== "pc");
-  }));
 
   $("ccForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
