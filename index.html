@@ -7,7 +7,7 @@
   <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
   <title>EoUser-BR — Região oficial</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=3.0">
+  <link rel="stylesheet" href="assets/style.css?v=3.1">
 </head>
 <body>
   <header class="site-header">
@@ -18,7 +18,7 @@
     <button class="mobile-menu" id="menuToggle" aria-label="Abrir menu" aria-expanded="false">☰</button>
     <nav id="mainNav">
       <a href="#inicio" class="active">Início</a><a href="instalar/">Jogar</a><a href="#salas">Salas</a><a href="#ranking">Ranking</a><a href="#minha-conta">Minha conta</a>
-      <a href="#criadores">Criadores</a><a href="#ajuda">Ajuda</a><a href="#perfil">Perfis</a><a id="ownerAdminNav" class="hidden nav-admin" href="#admin">Admin <span class="lock-icon">▣</span></a>
+      <a href="#criadores">Criadores</a><a href="#ajuda">Ajuda</a><a href="#perfil">Perfis</a><a id="ccPanelNav" class="hidden nav-admin" href="#cc-panel">Painel CC <span class="lock-icon">✳</span></a><a id="ownerAdminNav" class="hidden nav-admin" href="#admin">Admin <span class="lock-icon">▣</span></a>
     </nav>
   </header>
 
@@ -166,6 +166,66 @@
       </div>
     </section>
 
+    <section class="section-wrap section tab-page hidden" id="cc-panel">
+      <div class="section-heading">
+        <div><div class="eyebrow">ÁREA DO CRIADOR</div><h2>Painel CC</h2><p>Pesquise jogadores, aplique etiquetas personalizadas e acompanhe as alterações feitas pela sua conta.</p></div>
+      </div>
+      <div id="ccAccessDenied" class="account-locked">
+        <b>Acesso restrito aos CCs aprovados</b>
+        <p>Entre pelo comando /site no Among Us usando a conta que recebeu o status de Criador de Conteúdo.</p>
+      </div>
+      <div id="ccDashboard" class="hidden">
+        <div class="cc-dashboard-head">
+          <div><div class="eyebrow">CRIADOR CONECTADO</div><h3 id="ccDisplayName">Criador</h3><p id="ccFriendCode"></p></div>
+          <span class="status-pill">CC AUTORIZADO</span>
+        </div>
+        <div class="cc-dashboard-stats">
+          <article class="admin-stat"><b id="ccManagedCount">0</b><span>TAGS GERENCIADAS</span></article>
+          <article class="admin-stat"><b id="ccPlayerCount">0</b><span>JOGADORES MARCADOS</span></article>
+          <article class="admin-stat"><b id="ccHistoryCount">0</b><span>ALTERAÇÕES REGISTRADAS</span></article>
+        </div>
+        <div class="cc-panel-grid">
+          <section class="cc-panel-card">
+            <h3>Encontrar jogador</h3>
+            <p>Pesquise pelo nome de exibição ou Friend Code.</p>
+            <form id="ccPlayerSearchForm" class="cc-search-form">
+              <input id="ccPlayerQuery" name="query" maxlength="40" placeholder="Nome ou Nome#1234" required>
+              <button class="button button-light" type="submit">Pesquisar</button>
+            </form>
+            <div id="ccPlayerResults" class="admin-list"></div>
+          </section>
+          <section class="cc-panel-card">
+            <h3 id="ccTagFormTitle">Criar etiqueta</h3>
+            <p>Adicione uma etiqueta ao perfil selecionado. Você poderá editar ou remover apenas as tags que criou.</p>
+            <form id="ccTagForm" class="cc-tag-form">
+              <input type="hidden" name="tagId" id="ccTagId">
+              <label>Friend Code do jogador<input id="ccTagFriendCode" name="friendCode" maxlength="40" placeholder="Jogador#1234" required></label>
+              <label>Texto da tag<input id="ccTagName" name="name" maxlength="20" minlength="2" placeholder="Ex.: Verificado" required></label>
+              <label>Cor
+                <select id="ccTagColor" name="color">
+                  <option value="mint">Verde menta</option><option value="white">Branco</option><option value="red">Vermelho</option><option value="blue">Azul</option><option value="purple">Roxo</option><option value="yellow">Amarelo</option><option value="orange">Laranja</option>
+                </select>
+              </label>
+              <button class="button button-light" id="ccTagSave" type="submit">Salvar tag</button>
+              <button class="button button-outline hidden" id="ccTagCancel" type="button">Cancelar edição</button>
+            </form>
+            <div id="ccTagPreview" class="cc-tag-preview mint">[TAG]</div>
+            <p class="cc-panel-note">A etiqueta é personalizada pelo CC. Ela não concede o selo oficial de verificação, que continua sob controle do Admin.</p>
+          </section>
+        </div>
+        <section class="cc-panel-card">
+          <h3>Tags que você gerencia</h3>
+          <p>Você pode editar ou remover somente as etiquetas criadas por esta conta.</p>
+          <div id="ccManagedTags" class="admin-list"><div class="empty-state">Carregando suas tags…</div></div>
+        </section>
+        <section class="cc-panel-card">
+          <h3>Histórico de alterações</h3>
+          <p>Últimas alterações feitas por esta conta CC.</p>
+          <div id="ccAuditHistory"><div class="empty-state">Carregando histórico…</div></div>
+        </section>
+      </div>
+    </section>
+
     <section class="section-wrap section admin-section tab-page hidden" id="admin">
       <div class="section-heading"><div><div class="eyebrow">ÁREA RESTRITA</div><h2>Admin Panel</h2><p>Gerencie solicitações, perfis, salas e operações do servidor.</p></div></div>
       <div id="adminLoginCard" class="admin-login-card">
@@ -243,6 +303,6 @@
   <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Projeto independente da comunidade, não afiliado à Innersloth.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-  <script src="assets/app.js?v=3.2" defer></script>
+  <script src="assets/app.js?v=3.3" defer></script>
 </body>
 </html>
