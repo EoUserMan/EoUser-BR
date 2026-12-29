@@ -45,6 +45,13 @@
     return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8"/></svg></span>';
   };
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
+  async function accountRequest(path, options = {}) {
+    const identityToken = getIdentityToken();
+    if (!identityToken) throw new Error("Entre na sua conta usando o comando /site no jogo.");
+    const headers = new Headers(options.headers || {});
+    headers.set("Authorization", "Bearer " + identityToken);
+    return request(path, { ...options, headers });
+  }
   const fmtUptime = (v) => {
     if (typeof v === "string") return v;
     if (typeof v === "number") {
@@ -90,7 +97,15 @@
           const max = room.maxPlayers ?? room.maxPlayerCount ?? "—";
           const verified = Array.isArray(room.verifiedPlayers) ? room.verifiedPlayers : [];
           const cc = verified.length
-            ? '<div class="room-cc-tags">' + verified.map(name => '<span class="room-cc-tag">[CC] ' + esc(name) + '</span>').join('') + '</div>'
+            ? '<div class="room-cc-tags">' + verified.map(player => {
+                const item = typeof player === "string"
+                  ? { displayName: player, creator: true, verified: true }
+                  : player;
+                const name = esc(item.displayName || item.name || "Jogador");
+                const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
+                const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
+                return '<span class="room-cc-person">' + creatorMark + verifiedMark + '<b>' + name + '</b></span>';
+              }).join('') + '</div>'
             : '';
           return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '"><div class="room-card-top"><div><div class="room-code">' + esc(code) + '</div><div class="room-map">' + esc(room.map || room.mapName || "Mapa não informado") + '</div></div><button class="copy-code" data-copy="' + esc(code) + '">Copiar código</button></div>' + cc + '<div class="room-meta"><span>' + esc(room.host || room.hostName || "Anfitrião") + '</span><span>' + esc(players) + ' / ' + esc(max) + ' jogadores</span></div></article>';
         }).join("");
@@ -141,6 +156,85 @@
       const badges = (p.verified ? badge("verified", p.verifyColor || "white") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
       box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
     } catch (e) { box.textContent = e.message; }
+  });
+
+
+  async function loadAccount() {
+    const disconnected = $("accountDisconnected");
+    const panel = $("accountPanel");
+    if (!disconnected || !panel) return;
+
+    if (!getIdentityToken()) {
+      disconnected.classList.remove("hidden");
+      panel.classList.add("hidden");
+      return;
+    }
+
+    try {
+      const account = await accountRequest("/account");
+      disconnected.classList.add("hidden");
+      panel.classList.remove("hidden");
+      $("accountDisplayName").textContent = account.displayName || "Jogador";
+      $("accountFriendCode").textContent = account.friendCode || "";
+      $("accountMatches").textContent = account.matchesPlayed ?? 0;
+      const collected = new Set((account.collectedCodes || []).map(code => String(code).toUpperCase()));
+      $("accountCodeCount").textContent = collected.size + " / 30";
+      $("accountRole").textContent = account.role === "owner" ? "Proprietário" : account.creator ? "CC" : account.verified ? "Verificado" : "Jogador";
+      $("accountBadges").innerHTML =
+        (account.creator ? '<span class="creator-mark">CC</span>' : '') +
+        (account.verified ? badge("verified") : '');
+      $("accountDisplayNameInput").value = account.displayName || "";
+
+      const catalog = Array.isArray(account.codeCatalog) ? account.codeCatalog : [];
+      const categories = ["Fácil", "Médio", "Difícil", "Insano", "Mega Insano", "Ultra", "????"];
+      $("accountCodeCollection").innerHTML = categories.map(category => {
+        const codes = catalog.filter(item => item.category === category);
+        if (!codes.length) return "";
+        return '<section class="account-code-category"><div class="account-code-category-title"><h4>' +
+          esc(category) + '</h4><span>' + codes.filter(item => collected.has(String(item.code).toUpperCase())).length +
+          ' / ' + codes.length + '</span></div><div class="account-code-items">' +
+          codes.map(item => {
+            const owned = collected.has(String(item.code).toUpperCase());
+            return '<article class="account-code-card ' + (owned ? 'collected' : 'locked') + '">' +
+              '<div class="account-code-state">' + (owned ? '✓ COLETADO' : 'NÃO COLETADO') + '</div>' +
+              '<b>' + esc(item.name) + '</b><strong>' + esc(item.code) + '</strong></article>';
+          }).join("") + '</div></section>';
+      }).join("") || '<div class="empty-state">O catálogo de códigos ainda não foi carregado.</div>';
+    } catch (e) {
+      panel.classList.add("hidden");
+      disconnected.classList.remove("hidden");
+      disconnected.innerHTML = '<b>Não foi possível carregar sua conta</b><p>' + esc(e.message) +
+        '</p><p>Digite /site novamente no jogo para gerar um novo link de acesso.</p>';
+    }
+  }
+
+  $("accountProfileForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const displayName = String(new FormData(form).get("displayName") || "").trim();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await accountRequest("/account/profile", {
+        method: "POST",
+        body: JSON.stringify({ displayName })
+      });
+      $("accountDisplayName").textContent = result.displayName;
+      setFeedback("accountProfileFeedback", "Nome do portal atualizado.");
+    } catch (e) {
+      setFeedback("accountProfileFeedback", e.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("accountLogout")?.addEventListener("click", () => {
+    sessionStorage.removeItem(identityKey);
+    sessionStorage.removeItem(identityInfoKey);
+    $("accountPanel")?.classList.add("hidden");
+    $("accountDisconnected")?.classList.remove("hidden");
+    $("accountDisconnected").innerHTML = '<b>Conta desconectada</b><p>Digite /site em uma sala da região EoUser-BR para entrar novamente.</p>';
+    toast("Conta desconectada deste navegador.");
   });
 
   function showAdminDashboard(show) {
@@ -353,6 +447,7 @@
     event.preventDefault();
     history.replaceState(null, "", "#" + id);
     activateTab(id);
+    if (id === "minha-conta") loadAccount();
     $("mainNav")?.classList.remove("open");
   });
 
@@ -375,7 +470,10 @@
           activateTab("admin");
           toast("Identidade do proprietário confirmada. Digite sua senha.");
         } else {
-          toast("Perfil conectado: " + (identity.displayName || identity.friendCode));
+          history.replaceState(null, "", "#minha-conta");
+          activateTab("minha-conta");
+          await loadAccount();
+          toast("Conta conectada: " + (identity.displayName || identity.friendCode));
         }
       } catch (e) {
         url.searchParams.delete("t");
@@ -389,11 +487,13 @@
         $("ownerAdminNav")?.classList.remove("hidden");
         if (getToken()) { showAdminDashboard(true); loadAdminTab("overview"); }
       }
+      if (getIdentityToken()) loadAccount();
     }
     activateFromHash();
   }
 
   if (getToken() && ownerIdentity()) { showAdminDashboard(true); loadAdminTab("overview"); }
+  if (getIdentityToken()) loadAccount();
   $("year").textContent = new Date().getFullYear();
   refreshPublic();
   setInterval(refreshPublic, 20000);
