@@ -63,6 +63,31 @@ app.MapPost("/internal/tickets", (TicketInput input) =>
     return Results.Ok(new { ok = true });
 });
 
+app.MapPost("/internal/matches/complete", async (SignedMatchInput input) =>
+{
+    var canonical = $"match\n{input.FriendCode.Trim().ToLowerInvariant()}\n{input.MatchId}\n{input.GameCode}\n{input.Timestamp}";
+    if (!FriendCode.IsValid(input.FriendCode) ||
+        string.IsNullOrWhiteSpace(input.MatchId) || input.MatchId.Length > 80 ||
+        string.IsNullOrWhiteSpace(input.GameCode) || input.GameCode.Length > 12 ||
+        !VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+        return Results.Unauthorized();
+
+    await store.RecordMatchAsync(input.FriendCode.Trim(), input.MatchId, input.GameCode);
+    return Results.Ok(new { ok = true });
+});
+
+app.MapPost("/internal/codes/collect", async (SignedCodeCollectionInput input) =>
+{
+    var code = (input.Code ?? "").Trim().ToUpperInvariant();
+    var canonical = $"code\n{input.FriendCode.Trim().ToLowerInvariant()}\n{code}\n{input.Timestamp}";
+    if (!FriendCode.IsValid(input.FriendCode) || !CustomRoomCodes.Contains(code) ||
+        !VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+        return Results.Unauthorized();
+
+    var added = await store.CollectRoomCodeAsync(input.FriendCode.Trim(), code);
+    return Results.Ok(new { ok = true, collected = added });
+});
+
 app.MapPost("/tickets/exchange", async (TicketExchangeInput input) =>
 {
     if (string.IsNullOrWhiteSpace(input.Ticket) ||
@@ -74,7 +99,7 @@ app.MapPost("/tickets/exchange", async (TicketExchangeInput input) =>
         .TrimEnd('=').Replace('+', '-').Replace('/', '_');
     var isOwner = string.Equals(pending.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase);
     siteIdentities[identityToken] = new SiteIdentitySession(pending.FriendCode,
-        DateTimeOffset.UtcNow.AddMinutes(10));
+        DateTimeOffset.UtcNow.AddDays(30));
 
     var profile = await store.FindProfileAsync(pending.FriendCode);
     return Results.Ok(new
@@ -178,6 +203,45 @@ app.MapGet("/rooms", async () =>
     {
         return Results.Problem("Não foi possível consultar as salas do Empostor: " + ex.Message, statusCode: 502);
     }
+});
+
+app.MapGet("/account", async (HttpContext context) =>
+{
+    var identity = GetSiteIdentity(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var stats = await store.GetAccountAsync(identity.FriendCode);
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    var isOwner = string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase);
+
+    return Results.Ok(new
+    {
+        friendCode = identity.FriendCode,
+        displayName = string.IsNullOrWhiteSpace(stats.DisplayName)
+            ? identity.FriendCode.Split('#')[0]
+            : stats.DisplayName,
+        matchesPlayed = stats.MatchesPlayed,
+        collectedCodes = stats.CollectedCodes,
+        codeCatalog = CustomRoomCodes.All,
+        verified = isOwner || profile?.Verified == true,
+        creator = isOwner || profile?.Creator == true,
+        role = isOwner ? "owner" : (profile?.Role ?? "player"),
+        lastPlayedAt = stats.LastPlayedAt
+    });
+});
+
+app.MapPost("/account/profile", async (HttpContext context, AccountProfileInput input) =>
+{
+    var identity = GetSiteIdentity(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var displayName = (input.DisplayName ?? "").Trim();
+    if (displayName.Length is < 2 or > 32 ||
+        displayName.Any(c => !(char.IsLetterOrDigit(c) || c is ' ' or '_' or '-')))
+        return Results.BadRequest(new { error = "Use um nome de 2 a 32 caracteres, com letras, números, espaço, _ ou -." });
+
+    await store.SetAccountDisplayNameAsync(identity.FriendCode, displayName);
+    return Results.Ok(new { ok = true, displayName });
 });
 
 app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
@@ -296,8 +360,8 @@ app.MapPost("/admin/room-codes", async (HttpContext context, RoomCodeInput input
     if (!FriendCode.IsValid(input.FriendCode))
         return Results.BadRequest(new { error = "Friend Code inválido." });
     var code = (input.RoomCode ?? "").Trim().ToUpperInvariant();
-    if ((code.Length != 4 && code.Length != 6) || code.Any(c => c < 'A' || c > 'Z'))
-        return Results.BadRequest(new { error = "O código precisa ter 4 ou 6 letras de A a Z." });
+    if (!CustomRoomCodes.Contains(code))
+        return Results.BadRequest(new { error = "Escolha um dos 30 códigos disponíveis no catálogo." });
     var result = await store.UpsertRoomCodeAsync(input.FriendCode.Trim(), code);
     if (result == "duplicate") return Results.Conflict(new { error = "Esse código já está atribuído a outro jogador." });
     return Results.Ok(new { ok = true, message = "Código personalizado salvo. Ele será aplicado quando esse jogador criar uma sala." });
@@ -426,6 +490,17 @@ bool FixedEquals(string expected, string actual)
         Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(actual));
 }
 
+bool VerifyInternalSignature(string canonical, long timestamp, string signature)
+{
+    var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    if (ticketSecret.Length < 32 || timestamp < now - 300 || timestamp > now + 60)
+        return false;
+
+    var expected = Convert.ToHexString(HMACSHA256.HashData(
+        Encoding.UTF8.GetBytes(ticketSecret), Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    return FixedEquals(expected, (signature ?? "").ToLowerInvariant());
+}
+
 string? GetBearer(HttpContext context)
 {
     var header = context.Request.Headers["Authorization"].ToString();
@@ -457,6 +532,9 @@ internal sealed record PendingTicket(string FriendCode, DateTimeOffset ExpiresAt
 internal sealed record SiteIdentitySession(string FriendCode, DateTimeOffset ExpiresAt);
 internal sealed record TicketInput(string Token, string FriendCode, long ExpiresAt, string Signature);
 internal sealed record TicketExchangeInput(string Ticket);
+internal sealed record AccountProfileInput(string? DisplayName);
+internal sealed record SignedMatchInput(string FriendCode, string MatchId, string GameCode, long Timestamp, string Signature);
+internal sealed record SignedCodeCollectionInput(string FriendCode, string Code, long Timestamp, string Signature);
 internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
 internal sealed record RoomCodeInput(string FriendCode, string RoomCode);
 internal sealed record RoomCodeDeleteInput(string FriendCode);
@@ -470,6 +548,54 @@ internal sealed record UnbanInput(string Value);
 internal sealed record EndGameInput(string GameCode, string? Reason);
 internal sealed record PublicGameInput(string GameCode, bool IsPublic);
 internal sealed record RestartInput(string? Message);
+
+internal sealed record RoomCodeDefinition(string Code, string Name, string Category, int Tier);
+
+internal static class CustomRoomCodes
+{
+    public static readonly IReadOnlyList<RoomCodeDefinition> All = new[]
+    {
+        new RoomCodeDefinition("MINE", "Mine", "Fácil", 1),
+        new RoomCodeDefinition("STAR", "Star", "Fácil", 1),
+        new RoomCodeDefinition("CREW", "Crewmate", "Fácil", 1),
+        new RoomCodeDefinition("TASK", "Tasks", "Fácil", 1),
+        new RoomCodeDefinition("PIZZAA", "Pizza", "Fácil", 1),
+
+        new RoomCodeDefinition("EOUSER", "EoUser", "Médio", 2),
+        new RoomCodeDefinition("AMNGUS", "Among Us", "Médio", 2),
+        new RoomCodeDefinition("PETS", "Pets", "Médio", 2),
+        new RoomCodeDefinition("MIRAHQ", "Mira HQ", "Médio", 2),
+        new RoomCodeDefinition("POLUSS", "Polus", "Médio", 2),
+
+        new RoomCodeDefinition("VENT", "Vent", "Difícil", 3),
+        new RoomCodeDefinition("SABO", "Sabotage", "Difícil", 3),
+        new RoomCodeDefinition("IMPO", "Impostor", "Difícil", 3),
+        new RoomCodeDefinition("SKELDD", "The Skeld", "Difícil", 3),
+        new RoomCodeDefinition("AIRSHP", "Airship", "Difícil", 3),
+
+        new RoomCodeDefinition("GHOSTS", "Ghost", "Insano", 4),
+        new RoomCodeDefinition("HIDDEN", "Hidden", "Insano", 4),
+        new RoomCodeDefinition("SUSSSY", "Sus", "Insano", 4),
+        new RoomCodeDefinition("TASKER", "Tasker", "Insano", 4),
+        new RoomCodeDefinition("IMPOST", "Impost", "Insano", 4),
+
+        new RoomCodeDefinition("ABYSSS", "Abyss", "Mega Insano", 5),
+        new RoomCodeDefinition("GLITCH", "Glitch", "Mega Insano", 5),
+        new RoomCodeDefinition("CHAOSS", "Chaos", "Mega Insano", 5),
+        new RoomCodeDefinition("CURSED", "Cursed", "Mega Insano", 5),
+
+        new RoomCodeDefinition("LEGEND", "Legend", "Ultra", 6),
+        new RoomCodeDefinition("MYTHIC", "Mythic", "Ultra", 6),
+        new RoomCodeDefinition("PHNTOM", "Phantom", "Ultra", 6),
+
+        new RoomCodeDefinition("ENIGMA", "Enigma", "????", 7),
+        new RoomCodeDefinition("SECRET", "Secret", "????", 7),
+        new RoomCodeDefinition("VOID", "Void", "????", 7)
+    };
+
+    public static bool Contains(string code) =>
+        All.Any(item => string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase));
+}
 
 internal static class FriendCode
 {
@@ -511,6 +637,18 @@ internal sealed class RoomCodeMapping
     public string RoomCode { get; set; } = "";
 }
 
+internal sealed class SiteAccount
+{
+    public SiteAccount() { }
+    public string FriendCode { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public int MatchesPlayed { get; set; }
+    public List<string> MatchIds { get; set; } = new();
+    public List<string> CollectedCodes { get; set; } = new();
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastPlayedAt { get; set; }
+}
+
 internal sealed class SiteProfile
 {
     public SiteProfile() { }
@@ -540,6 +678,7 @@ internal sealed class SiteStore
     private readonly string _profilesPath;
     private readonly string _requestsPath;
     private readonly string _roomCodesPath;
+    private readonly string _accountsPath;
     private readonly string _ownerFriendCode;
     private readonly JsonSerializerOptions _json;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -549,6 +688,7 @@ internal sealed class SiteStore
         _profilesPath = Path.Combine(directory, "profiles.json");
         _requestsPath = Path.Combine(directory, "cc-requests.json");
         _roomCodesPath = Path.Combine(directory, "room-codes.json");
+        _accountsPath = Path.Combine(directory, "accounts.json");
         _ownerFriendCode = ownerFriendCode;
         _json = json;
     }
@@ -570,6 +710,91 @@ internal sealed class SiteStore
     {
         await _gate.WaitAsync();
         try { return await ReadListAsync<RoomCodeMapping>(_roomCodesPath); }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<SiteAccount> GetAccountAsync(string friendCode)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            var account = accounts.FirstOrDefault(a =>
+                string.Equals(a.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase));
+            if (account is null)
+            {
+                account = new SiteAccount { FriendCode = friendCode, DisplayName = friendCode.Split('#')[0] };
+                accounts.Add(account);
+                await WriteListAsync(_accountsPath, accounts);
+            }
+            return account;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task SetAccountDisplayNameAsync(string friendCode, string displayName)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            var account = accounts.FirstOrDefault(a =>
+                string.Equals(a.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase));
+            if (account is null)
+            {
+                account = new SiteAccount { FriendCode = friendCode };
+                accounts.Add(account);
+            }
+            account.DisplayName = displayName;
+            await WriteListAsync(_accountsPath, accounts);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task RecordMatchAsync(string friendCode, string matchId, string gameCode)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            var account = accounts.FirstOrDefault(a =>
+                string.Equals(a.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase));
+            if (account is null)
+            {
+                account = new SiteAccount { FriendCode = friendCode, DisplayName = friendCode.Split('#')[0] };
+                accounts.Add(account);
+            }
+            if (account.MatchIds.Contains(matchId, StringComparer.Ordinal))
+                return;
+
+            account.MatchIds.Add(matchId);
+            account.MatchesPlayed = account.MatchIds.Count;
+            account.LastPlayedAt = DateTimeOffset.UtcNow;
+            await WriteListAsync(_accountsPath, accounts);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<bool> CollectRoomCodeAsync(string friendCode, string code)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            var account = accounts.FirstOrDefault(a =>
+                string.Equals(a.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase));
+            if (account is null)
+            {
+                account = new SiteAccount { FriendCode = friendCode, DisplayName = friendCode.Split('#')[0] };
+                accounts.Add(account);
+            }
+            if (account.CollectedCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
+                return false;
+
+            account.CollectedCodes.Add(code);
+            await WriteListAsync(_accountsPath, accounts);
+            return true;
+        }
         finally { _gate.Release(); }
     }
 
