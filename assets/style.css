@@ -377,3 +377,16 @@ input:focus,textarea:focus,select:focus{
 /* CC profile presentation: [TAG] Name [verified] */
 .profile-name .cc-player-tags,.room-cc-person .cc-player-tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0}
 .room-cc-person{flex-wrap:wrap}
+
+
+/* CC tags: expanded palette, optional two-color gradient, and inline player names */
+.cc-tag-preview,.cc-player-tag{background:linear-gradient(110deg,var(--tag-bg-a,#153124),var(--tag-bg-b,#153124));color:var(--tag-fg,#9af0c2);border-color:var(--tag-border,#47745c)}
+.cc-player-tag{margin:0;white-space:nowrap}
+.cc-tag-preview{border-color:var(--tag-border,#47745c)}
+.profile-name .cc-player-tags,.room-cc-person .cc-player-tags,#accountDisplayTags .cc-player-tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0}
+.profile-name,.account-name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.account-name-line h3{margin:8px 0 3px}
+.account-name-line #accountDisplayTags{display:inline-flex;align-items:center}
+.account-last-reward{margin:16px 0;padding:13px 15px;border:1px solid #39434f;border-radius:12px;background:#171d25;color:#bfc9d5;font-size:12px}
+.account-last-reward strong{color:#fff;letter-spacing:1px}
+.account-code-category-title span{font-size:10px;color:#aeb7c2}
