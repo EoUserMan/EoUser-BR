@@ -49,6 +49,9 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
       <button class="mode-button active" id="androidTab" role="tab" aria-selected="true" type="button"> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10 18h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span><b>Android</b><small>Adicionar a região no celular</small></span></button>
       <button class="mode-button" id="windowsTab" role="tab" aria-selected="false" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4v7H3v-5.5ZM12 3.7 21 2v9h-9V3.7ZM3 13h7.5v7L3 18.5V13ZM12 13h9v9l-9-1.7V13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span><b>Windows</b><small>Instalador e restauração</small></span></button>
       <span class="unused-tab-placeholder hidden"></span>
+    </div>
+    <div class="flow" id="androidFlow">
+    <div class="mode-switch" role="group" aria-label="Opções Android">
       <button class="mode-button active" id="notifyMode" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span><b>Com notificação</b><small>Receba um aviso para voltar ao site</small></span>
@@ -58,7 +61,6 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
         <span><b>Sem notificação</b><small>Volte ao site e toque no botão</small></span>
       </button>
     </div>
-    <div class="flow" id="androidFlow">
     <div class="flow" id="notificationFlow">
       <ol class="steps">
         <li class="step"><span class="step-number">1</span><div class="step-content"><b>Permita as notificações</b><p>O navegador pedirá autorização para mostrar um aviso enquanto o Among Us estiver aberto.</p><button class="button button-outline" id="allowNotifications" type="button">Permitir notificações <span>→</span></button><p class="inline-status" id="permissionStatus" role="status">A autorização ainda não foi solicitada.</p></div></li>
