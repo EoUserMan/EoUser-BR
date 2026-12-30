@@ -8,7 +8,7 @@ from pathlib import Path
 
 REGION_NAME = "EoUser-BR"
 HOST = "eouser-br.duckdns.org"
-GAME_PORT = 20992
+GAME_PORT = 20991
 PING_SERVER = "https://eouser-br.duckdns.org:20991"
 
 def pause():
