@@ -721,3 +721,21 @@ input:focus,textarea:focus,select:focus{
  .match-history-card-side{gap:3px}
  .match-history-details{padding:13px}
 }
+
+
+/* Selo verificado preenchido e personalizável */
+.verified-badge{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:24px;height:24px;padding:2px;border-radius:50%;
+  color:var(--verified-fg,#f5f6f8);
+  background:var(--verified-bg,#41464d);
+  border:1px solid var(--verified-border,#69717a);
+  vertical-align:middle;box-sizing:border-box;
+}
+.verified-badge svg{width:100%;height:100%;display:block;overflow:visible}
+.verified-badge svg circle{fill:none;stroke:var(--verified-fg,#f5f6f8);stroke-width:2}
+.verified-badge .badge-check{fill:none;stroke:var(--verified-fg,#f5f6f8);stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+.verified-color-preview{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #303b34;border-radius:10px;background:#0d120f;color:#aebbb2;font-size:11px}
+.verified-color-admin-select{min-width:116px;max-width:150px;padding:8px;border:1px solid #35443a;border-radius:8px;background:#0e1410;color:#eff7f1;font:inherit;font-size:11px}
+#adminProfiles .admin-row-actions{flex-wrap:wrap;align-items:center}
+@media(max-width:560px){.verified-color-admin-select{max-width:100%;flex:1 1 100%}#adminProfiles .admin-row-actions{width:100%}}
