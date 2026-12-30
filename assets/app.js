@@ -348,6 +348,64 @@
     }
   });
 
+
+  let rankingData = [];
+  let rankingLoading = false;
+  const rankColors = {1:"#f0c94b",2:"#aeb7c2",3:"#a87550"};
+  function rankTag(position, total) {
+    if (total < 2 || position > 3) return "";
+    const color = rankColors[position];
+    return '<span class="rank-tag" style="color:'+color+';border:1px solid '+color+';background:'+color+'20">[ T '+position+' ]</span>';
+  }
+  function renderRanking() {
+    const list = $("rankingList");
+    if (!list) return;
+    const query = ($("rankingSearch")?.value || "").trim().toLowerCase();
+    const filter = $("rankingFilter")?.value || "all";
+    const sort = $("rankingSort")?.value || "rank";
+    let players = rankingData.filter(p => !query || String(p.displayName||"").toLowerCase().includes(query) || String(p.friendCode||"").toLowerCase().includes(query));
+    if (filter === "top3") players = players.filter(p => p.position <= 3);
+    if (filter === "level50") players = players.filter(p => Number(p.level||0) >= 50);
+    if (sort === "matches") players.sort((a,b)=>b.matchesPlayed-a.matchesPlayed);
+    if (sort === "level") players.sort((a,b)=>b.level-a.level);
+    if (sort === "name") players.sort((a,b)=>String(a.displayName).localeCompare(String(b.displayName),"pt-BR"));
+    if (sort === "rank") players.sort((a,b)=>a.position-b.position);
+    $("rankingPodium").innerHTML = rankingData.slice(0,3).map(p =>
+      '<button type="button" class="ranking-podium-card" data-ranking-profile="'+esc(p.friendCode)+'">'+rankTag(p.position,rankingData.length)+' <b>'+esc(p.displayName)+'</b><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></button>'
+    ).join("");
+    list.innerHTML = players.map(p =>
+      '<button type="button" class="ranking-row" data-ranking-profile="'+esc(p.friendCode)+'"><span class="ranking-position">'+esc(p.position)+'</span><span class="ranking-player"><b>'+rankTag(p.position,rankingData.length)+' '+esc(p.displayName)+'</b><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></span><span>›</span></button>'
+    ).join("") || '<div class="empty-state">Ainda não há jogadores ou nenhum resultado para essa busca.</div>';
+  }
+  async function loadRanking() {
+    if (rankingLoading) return;
+    const list = $("rankingList"), status = $("rankingStatus");
+    if (!list) return;
+    rankingLoading = true;
+    if (status) status.textContent = "Carregando classificação…";
+    try {
+      const data = await request("/ranking");
+      rankingData = Array.isArray(data?.players) ? data.players : [];
+      renderRanking();
+      if (status) status.textContent = rankingData.length+" jogador(es) no ranking.";
+      if ($("rankingUpdated")) $("rankingUpdated").textContent = data.updatedAt ? "Atualizado em "+new Date(data.updatedAt).toLocaleString("pt-BR") : "";
+    } catch (e) {
+      if (status) status.textContent = "Não foi possível carregar o ranking.";
+      list.innerHTML = '<div class="empty-state">'+esc(e.message)+' <button type="button" id="rankingRetry">Tentar novamente</button></div>';
+    } finally { rankingLoading = false; }
+  }
+  $("rankingRefresh")?.addEventListener("click", loadRanking);
+  ["rankingSearch","rankingFilter","rankingSort"].forEach(id => $(id)?.addEventListener(id === "rankingSearch" ? "input" : "change", renderRanking));
+  document.addEventListener("click", event => {
+    const item = event.target.closest("[data-ranking-profile]");
+    if (!item) return;
+    $("profileCode").value = item.dataset.rankingProfile;
+    history.replaceState(null, "", "#perfil");
+    activateTab("perfil");
+    $("profileForm")?.requestSubmit();
+  });
+  document.addEventListener("click", event => { if (event.target.closest("#rankingRetry")) loadRanking(); });
+
   $("profileForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const fc = $("profileCode").value.trim(), box = $("profileResult");
@@ -846,6 +904,7 @@
     const requested = (window.location.hash || "#inicio").slice(1);
     activateTab(requested);
     if (requested === "criadores") loadCreatorVerification();
+    if (requested === "ranking") loadRanking();
   }
   window.addEventListener("hashchange", activateFromHash);
   document.addEventListener("click", (event) => {
@@ -860,6 +919,7 @@
     activateTab(id);
     if (id === "minha-conta") loadAccount();
     if (id === "criadores") loadCreatorVerification();
+    if (id === "ranking") loadRanking();
     if (id === "cc-panel") loadCcPanel();
     $("mainNav")?.classList.remove("open");
   });
