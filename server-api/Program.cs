@@ -51,6 +51,30 @@ app.UseCors("site");
 
 app.MapGet("/health", () => Results.Ok(new { ok = true, service = "eouser-br-site-api" }));
 
+app.MapGet("/ranking", async () =>
+{
+    var accounts = await store.GetLeaderboardAsync(100);
+    var players = accounts.Select((account, index) => new
+    {
+        position = index + 1,
+        rankTag = index < 3 ? $"T {index + 1}" : null,
+        friendCode = account.FriendCode,
+        displayName = string.IsNullOrWhiteSpace(account.DisplayName)
+            ? account.FriendCode.Split('#')[0]
+            : account.DisplayName,
+        matchesPlayed = account.MatchesPlayed,
+        level = LevelForMatches(account.MatchesPlayed),
+        lastPlayedAt = account.LastPlayedAt
+    }).ToArray();
+
+    return Results.Ok(new
+    {
+        updatedAt = DateTimeOffset.UtcNow,
+        totalPlayers = players.Length,
+        players
+    });
+});
+
 app.MapPost("/internal/tickets", (TicketInput input) =>
 {
     if (ticketSecret.Length < 32 || !FriendCode.IsValid(input.FriendCode) ||
@@ -286,6 +310,8 @@ app.MapGet("/account", async (HttpContext context) =>
     var stats = await store.GetAccountAsync(identity.FriendCode);
     var profile = await store.FindProfileAsync(identity.FriendCode);
     var isOwner = string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase);
+    var level = LevelForMatches(stats.MatchesPlayed);
+    var matchesIntoLevel = level >= 100 ? 5 : Math.Max(0, stats.MatchesPlayed) % 5;
 
     return Results.Ok(new
     {
@@ -293,6 +319,10 @@ app.MapGet("/account", async (HttpContext context) =>
         displayName = string.IsNullOrWhiteSpace(stats.DisplayName)
             ? identity.FriendCode.Split('#')[0]
             : stats.DisplayName,
+        level,
+        levelProgressPercent = level >= 100 ? 100 : matchesIntoLevel * 20,
+        matchesIntoLevel,
+        matchesToNextLevel = level >= 100 ? 0 : 5 - matchesIntoLevel,
         matchesPlayed = stats.MatchesPlayed,
         collectedCodes = stats.CollectedCodes,
         codeCatalog = CustomRoomCodes.All,
@@ -321,6 +351,110 @@ app.MapPost("/account/accept-terms", async (HttpContext context, TermsAcceptance
 
     var acceptedAt = await store.AcceptTermsAsync(identity.FriendCode, termsVersion);
     return Results.Ok(new { ok = true, termsAccepted = true, termsVersion, termsAcceptedAt = acceptedAt });
+});
+
+app.MapGet("/account/creator-verification", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    var verification = await store.GetCreatorVerificationAsync(identity.FriendCode);
+    return Results.Ok(new
+    {
+        verified = profile?.Verified == true,
+        code = verification?.Code,
+        status = verification?.Status ?? "not_started",
+        channelUrl = verification?.ChannelUrl,
+        createdAt = verification?.CreatedAt,
+        lastCheckedAt = verification?.LastCheckedAt,
+        verifiedAt = verification?.VerifiedAt
+    });
+});
+
+app.MapPost("/account/creator-verification/start", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    if (profile?.Verified == true)
+        return Results.Conflict(new { error = "Este perfil já está verificado." });
+
+    var verification = await store.CreateCreatorVerificationAsync(identity.FriendCode);
+    return Results.Ok(new
+    {
+        code = verification.Code,
+        status = verification.Status,
+        createdAt = verification.CreatedAt,
+        message = "Código exclusivo criado. Coloque-o na descrição pública do seu canal do YouTube."
+    });
+});
+
+app.MapPost("/account/creator-verification/submit", async (HttpContext context, CreatorVerificationSubmitInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    if (!TryBuildYoutubeAboutUrl(input.ChannelUrl, out var channelUrl, out var aboutUrl))
+        return Results.BadRequest(new { error = "Use o link HTTPS de um canal do YouTube (@handle, /channel/, /c/ ou /user/)." });
+
+    var verification = await store.GetCreatorVerificationAsync(identity.FriendCode);
+    if (verification is null)
+        return Results.Conflict(new { error = "Gere seu código exclusivo antes de verificar o canal." });
+
+    if (verification.Status == "verified")
+        return Results.Ok(new { verified = true, status = "verified", message = "Seu canal já está verificado." });
+
+    var check = await CheckYoutubeBioAsync(aboutUrl, verification.Code);
+    var nextStatus = check.Reachable
+        ? (check.Found ? "verified" : "waiting_for_code")
+        : "retry_required";
+
+    await store.UpdateCreatorVerificationAsync(identity.FriendCode, channelUrl, nextStatus);
+    if (check.Reachable && check.Found)
+    {
+        await store.SetProfileStatusAsync(identity.FriendCode, "verified", true);
+        return Results.Ok(new
+        {
+            verified = true,
+            status = "verified",
+            message = "Código encontrado na página pública do canal. Perfil verificado!"
+        });
+    }
+
+    return Results.Ok(new
+    {
+        verified = false,
+        status = nextStatus,
+        message = check.Reachable
+            ? "Não encontrei o código na página pública do canal. Confira se ele está na descrição e tente novamente."
+            : "O YouTube não permitiu consultar a página agora. Confira se o canal está público e tente novamente."
+    });
+});
+
+app.MapGet("/account/messages", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    return Results.Ok(await store.GetTeamMessagesAsync(identity.FriendCode, 10));
+});
+
+app.MapPost("/account/messages", async (HttpContext context, TeamMessageInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var subject = (input.Subject ?? "").Trim();
+    var message = (input.Message ?? "").Trim();
+    if (subject.Length is < 3 or > 80 || message.Length is < 5 or > 1200)
+        return Results.BadRequest(new { error = "Informe um assunto de 3 a 80 caracteres e uma mensagem de 5 a 1.200 caracteres." });
+
+    var saved = await store.CreateTeamMessageAsync(identity.FriendCode, subject, message);
+    if (saved is null)
+        return Results.StatusCode(429);
+
+    return Results.Ok(new { ok = true, id = saved.Id, status = saved.Status, message = "Mensagem enviada para a equipe." });
 });
 
 app.MapPost("/account/profile", async (HttpContext context, AccountProfileInput input) =>
@@ -365,9 +499,15 @@ app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
     var isOwner = string.Equals(friendCode.Trim(), ownerFriendCode, StringComparison.OrdinalIgnoreCase);
     var profile = await store.FindProfileAsync(friendCode);
     var account = await store.GetAccountAsync(friendCode);
+    var topPlayers = await store.GetLeaderboardAsync(3);
+    var rankIndex = topPlayers.FindIndex(player =>
+        string.Equals(player.FriendCode, friendCode.Trim(), StringComparison.OrdinalIgnoreCase));
     return Results.Ok(new
     {
         registered = isOwner || profile is not null,
+        rankPosition = rankIndex >= 0 ? rankIndex + 1 : (int?)null,
+        matchesPlayed = account.MatchesPlayed,
+        level = LevelForMatches(account.MatchesPlayed),
         termsAccepted = string.Equals(account.AcceptedTermsVersion, termsVersion, StringComparison.Ordinal),
         friendCode = profile?.FriendCode ?? friendCode,
         displayName = isOwner ? (string.IsNullOrWhiteSpace(profile?.DisplayName) ? "EoUser" : profile.DisplayName) : (profile?.DisplayName ?? ""),
@@ -550,6 +690,14 @@ app.MapGet("/admin/cc-requests", async (HttpContext context) =>
     GetSession(context) is null ? Results.Unauthorized() : Results.Ok(await store.GetCcRequestsAsync()));
 app.MapGet("/admin/profiles", async (HttpContext context) =>
     GetSession(context) is null ? Results.Unauthorized() : Results.Ok(await store.GetProfilesAsync()));
+app.MapGet("/admin/messages", async (HttpContext context) =>
+    GetSession(context) is null ? Results.Unauthorized() : Results.Ok(await store.GetAllTeamMessagesAsync(200)));
+app.MapPost("/admin/messages/{id}/read", async (HttpContext context, string id) =>
+{
+    if (GetSession(context) is null) return Results.Unauthorized();
+    var changed = await store.MarkTeamMessageReadAsync(id);
+    return changed ? Results.Ok(new { ok = true }) : Results.NotFound(new { error = "Mensagem não encontrada." });
+});
 
 app.MapGet("/admin/room-codes", async (HttpContext context) =>
     GetSession(context) is null ? Results.Unauthorized() : Results.Ok(await store.GetRoomCodesAsync()));
@@ -729,6 +877,56 @@ async Task<bool> HasCcAccessAsync(string friendCode)
     return profile?.Creator == true;
 }
 
+int LevelForMatches(int matchesPlayed) =>
+    Math.Clamp(Math.Max(0, matchesPlayed) / 5 + 1, 1, 100);
+
+bool TryBuildYoutubeAboutUrl(string? rawUrl, out string channelUrl, out string aboutUrl)
+{
+    channelUrl = "";
+    aboutUrl = "";
+    if (!Uri.TryCreate(rawUrl?.Trim(), UriKind.Absolute, out var uri) ||
+        !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+        !uri.IsDefaultPort ||
+        uri.UserInfo.Length > 0 ||
+        !(string.Equals(uri.Host, "youtube.com", StringComparison.OrdinalIgnoreCase) ||
+          string.Equals(uri.Host, "www.youtube.com", StringComparison.OrdinalIgnoreCase) ||
+          string.Equals(uri.Host, "m.youtube.com", StringComparison.OrdinalIgnoreCase)))
+        return false;
+
+    var path = uri.AbsolutePath.TrimEnd('/');
+    if (path.EndsWith("/about", StringComparison.OrdinalIgnoreCase))
+        path = path[..^6];
+
+    var supported = path.StartsWith("/@", StringComparison.Ordinal) ||
+        path.StartsWith("/channel/", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/c/", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/user/", StringComparison.OrdinalIgnoreCase);
+    if (!supported || path.Length < 3 || path.Contains("..", StringComparison.Ordinal))
+        return false;
+
+    channelUrl = "https://www.youtube.com" + path;
+    aboutUrl = channelUrl + "/about?hl=en";
+    return true;
+}
+
+async Task<(bool Reachable, bool Found)> CheckYoutubeBioAsync(string aboutUrl, string code)
+{
+    try
+    {
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; EoUserBR-ChannelCheck/1.0)");
+        using var response = await client.GetAsync(aboutUrl);
+        if (!response.IsSuccessStatusCode) return (false, false);
+        var html = await response.Content.ReadAsStringAsync();
+        return (true, html.Contains(code, StringComparison.OrdinalIgnoreCase));
+    }
+    catch
+    {
+        return (false, false);
+    }
+}
+
 bool FixedEquals(string expected, string actual)
 {
     if (expected.Length != actual.Length) return false;
@@ -781,6 +979,8 @@ internal sealed record TicketExchangeInput(string Ticket);
 internal sealed record AccountProfileInput(string? DisplayName);
 internal sealed record AccountRoomCodeInput(string? RoomCode);
 internal sealed record TermsAcceptanceInput(string? Version);
+internal sealed record CreatorVerificationSubmitInput(string? ChannelUrl);
+internal sealed record TeamMessageInput(string? Subject, string? Message);
 internal sealed record SignedMatchInput(string FriendCode, string MatchId, string GameCode, long Timestamp, string Signature);
 internal sealed record SignedCodeCollectionInput(string FriendCode, string Code, long Timestamp, string Signature);
 internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
@@ -971,6 +1171,29 @@ internal sealed class SiteProfile
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+internal sealed class CreatorVerificationRequest
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string FriendCode { get; set; } = "";
+    public string Code { get; set; } = "";
+    public string ChannelUrl { get; set; } = "";
+    public string Status { get; set; } = "code_created";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastCheckedAt { get; set; }
+    public DateTimeOffset? VerifiedAt { get; set; }
+}
+
+internal sealed class TeamMessageRecord
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string FriendCode { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string Status { get; set; } = "new";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 internal sealed class ProfileTag
 {
     public ProfileTag() { }
@@ -1014,6 +1237,8 @@ internal sealed class SiteStore
     private readonly string _requestsPath;
     private readonly string _roomCodesPath;
     private readonly string _accountsPath;
+    private readonly string _creatorVerificationsPath;
+    private readonly string _teamMessagesPath;
     private readonly string _ccAuditPath;
     private readonly string _ownerFriendCode;
     private readonly JsonSerializerOptions _json;
@@ -1025,6 +1250,8 @@ internal sealed class SiteStore
         _requestsPath = Path.Combine(directory, "cc-requests.json");
         _roomCodesPath = Path.Combine(directory, "room-codes.json");
         _accountsPath = Path.Combine(directory, "accounts.json");
+        _creatorVerificationsPath = Path.Combine(directory, "creator-verifications.json");
+        _teamMessagesPath = Path.Combine(directory, "team-messages.json");
         _ccAuditPath = Path.Combine(directory, "cc-audit.json");
         _ownerFriendCode = ownerFriendCode;
         _json = json;
@@ -1410,7 +1637,7 @@ internal sealed class SiteStore
                     profiles.Add(profile);
                 }
                 profile.Creator = true;
-                profile.Verified = true;
+                // Creator approval and channel ownership verification are separate checks.
                 if (profile.Role == "player") profile.Role = "creator";
                 if (string.IsNullOrWhiteSpace(profile.DisplayName)) profile.DisplayName = item.DisplayName;
                 await WriteListAsync(_profilesPath, profiles);
@@ -1436,6 +1663,168 @@ internal sealed class SiteStore
             if (field == "verified") profile.Verified = enabled;
             if (field == "creator") profile.Creator = enabled;
             await WriteListAsync(_profilesPath, profiles);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<List<SiteAccount>> GetLeaderboardAsync(int limit)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            return accounts
+                .Where(account => account.MatchesPlayed > 0 && FriendCode.IsValid(account.FriendCode))
+                .OrderByDescending(account => account.MatchesPlayed)
+                .ThenByDescending(account => account.LastPlayedAt ?? DateTimeOffset.MinValue)
+                .ThenBy(account => account.FriendCode, StringComparer.OrdinalIgnoreCase)
+                .Take(Math.Clamp(limit, 1, 500))
+                .ToList();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<CreatorVerificationRequest?> GetCreatorVerificationAsync(string friendCode)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var requests = await ReadListAsync<CreatorVerificationRequest>(_creatorVerificationsPath);
+            return requests
+                .Where(item => string.Equals(item.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(item => item.CreatedAt)
+                .FirstOrDefault();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<CreatorVerificationRequest> CreateCreatorVerificationAsync(string friendCode)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var requests = await ReadListAsync<CreatorVerificationRequest>(_creatorVerificationsPath);
+            var existing = requests
+                .Where(item => string.Equals(item.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase)
+                    && item.Status != "rejected")
+                .OrderByDescending(item => item.CreatedAt)
+                .FirstOrDefault();
+            if (existing is not null) return existing;
+
+            string code;
+            do
+            {
+                var digits = string.Concat(Enumerable.Range(0, 10)
+                    .Select(_ => RandomNumberGenerator.GetInt32(0, 10).ToString()));
+                code = "EOUSER-" + digits;
+            }
+            while (requests.Any(item => string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase)));
+
+            var created = new CreatorVerificationRequest
+            {
+                FriendCode = friendCode,
+                Code = code,
+                Status = "code_created"
+            };
+            requests.Add(created);
+            await WriteListAsync(_creatorVerificationsPath, requests);
+            return created;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<bool> UpdateCreatorVerificationAsync(string friendCode, string channelUrl, string status)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var requests = await ReadListAsync<CreatorVerificationRequest>(_creatorVerificationsPath);
+            var item = requests
+                .Where(entry => string.Equals(entry.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(entry => entry.CreatedAt)
+                .FirstOrDefault();
+            if (item is null) return false;
+
+            item.ChannelUrl = channelUrl;
+            item.Status = status;
+            item.LastCheckedAt = DateTimeOffset.UtcNow;
+            if (status == "verified") item.VerifiedAt = DateTimeOffset.UtcNow;
+            await WriteListAsync(_creatorVerificationsPath, requests);
+            return true;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<TeamMessageRecord?> CreateTeamMessageAsync(string friendCode, string subject, string message)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var messages = await ReadListAsync<TeamMessageRecord>(_teamMessagesPath);
+            var now = DateTimeOffset.UtcNow;
+            if (messages.Any(item =>
+                string.Equals(item.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase) &&
+                now - item.CreatedAt < TimeSpan.FromSeconds(30)))
+                return null;
+
+            var saved = new TeamMessageRecord
+            {
+                FriendCode = friendCode,
+                DisplayName = friendCode.Split('#')[0],
+                Subject = subject,
+                Message = message,
+                CreatedAt = now
+            };
+            messages.Add(saved);
+            if (messages.Count > 2000)
+                messages = messages.OrderByDescending(item => item.CreatedAt).Take(2000).ToList();
+            await WriteListAsync(_teamMessagesPath, messages);
+            return saved;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<List<TeamMessageRecord>> GetTeamMessagesAsync(string friendCode, int limit)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var messages = await ReadListAsync<TeamMessageRecord>(_teamMessagesPath);
+            return messages
+                .Where(item => string.Equals(item.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(item => item.CreatedAt)
+                .Take(Math.Clamp(limit, 1, 50))
+                .ToList();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<List<TeamMessageRecord>> GetAllTeamMessagesAsync(int limit)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var messages = await ReadListAsync<TeamMessageRecord>(_teamMessagesPath);
+            return messages
+                .OrderBy(item => item.Status == "new" ? 0 : 1)
+                .ThenByDescending(item => item.CreatedAt)
+                .Take(Math.Clamp(limit, 1, 500))
+                .ToList();
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<bool> MarkTeamMessageReadAsync(string id)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var messages = await ReadListAsync<TeamMessageRecord>(_teamMessagesPath);
+            var item = messages.FirstOrDefault(entry => string.Equals(entry.Id, id, StringComparison.Ordinal));
+            if (item is null) return false;
+            item.Status = "read";
+            await WriteListAsync(_teamMessagesPath, messages);
+            return true;
         }
         finally { _gate.Release(); }
     }

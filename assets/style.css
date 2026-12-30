@@ -574,3 +574,73 @@ input:focus,textarea:focus,select:focus{
   #mainNav .bottom-nav-icon{display:block!important;font-size:23px!important;line-height:1}
   #mainNav a.hidden{display:none!important}
 }
+
+
+/* EoUser-BR community update: leaderboard, levels, creator checks and support inbox. */
+.ranking-heading{align-items:flex-end}
+.ranking-status,.ranking-updated{color:#8f9b96;font-size:11px;margin:10px 0}
+.ranking-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 24px}
+.ranking-podium-card{min-width:0;border:1px solid #35413b;border-radius:15px;background:linear-gradient(145deg,#191f1b,#101411);padding:18px;display:flex;flex-direction:column;gap:7px}
+.ranking-podium-card.first{border-color:#80652f;background:linear-gradient(145deg,#302714,#15150f)}
+.ranking-podium-card.second{border-color:#59636b}
+.ranking-podium-card.third{border-color:#805338}
+.ranking-podium-position{color:#9aa69f;font-size:10px;font-weight:900;letter-spacing:1px}
+.ranking-podium-card strong{font-size:19px;overflow-wrap:anywhere}
+.ranking-podium-card small{color:#aeb9b2;font-size:11px}
+.ranking-tag{display:inline-flex;align-items:center;width:max-content;border:1px solid #5e724f;border-radius:7px;background:#1c3023;color:#c8ef9b;padding:3px 8px;font-size:10px;font-weight:950;letter-spacing:.6px}
+.ranking-podium-card.first .ranking-tag{border-color:#80652f;background:#3a2e13;color:#ffe59a}
+.ranking-podium-card.second .ranking-tag{border-color:#66717c;background:#20262c;color:#f1f4f7}
+.ranking-podium-card.third .ranking-tag{border-color:#805338;background:#352316;color:#ffc29b}
+.ranking-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,.45fr) minmax(150px,.4fr);gap:10px;margin:18px 0}
+.ranking-toolbar input,.ranking-toolbar select,.creator-verification-form input,.team-message-form input,.team-message-form textarea{width:100%;min-width:0;border:1px solid #353d42;border-radius:10px;background:#0c100e;color:#f2f6f3;padding:12px;font:inherit}
+.ranking-list{display:grid;gap:8px}
+.ranking-row{display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;align-items:center;gap:13px;padding:13px 15px;border:1px solid #2b3630;border-radius:12px;background:#121714}
+.ranking-row.current-player{border-color:#38a982;background:#13221b}
+.ranking-position{font-size:16px;font-weight:950;color:#a5b2aa;text-align:center}
+.ranking-player-name{font-size:13px;font-weight:850;overflow-wrap:anywhere}
+.ranking-player-meta{margin-top:3px;color:#8f9c94;font-size:10px}
+.ranking-row-stats{text-align:right;color:#d7e2db;font-size:11px;white-space:nowrap}
+.ranking-row-stats small{display:block;color:#89978e;font-size:9px}
+.ranking-copy{border:1px solid #39483f;border-radius:8px;background:#171e19;color:#c8d5cd;padding:7px 9px;font-size:10px}
+.level-panel,.account-feature-panel{margin:16px 0 22px;padding:18px;border:1px solid #34413a;border-radius:15px;background:linear-gradient(140deg,#171d19,#101411)}
+.level-panel-top,.account-feature-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.level-panel h3,.account-feature-heading h3{margin:5px 0;font-size:22px}
+.level-panel h3 strong{color:#a8efc4}
+.level-match-copy{font-size:10px;color:#aab7af;text-align:right}
+.level-max{display:inline-flex;margin-left:8px;padding:4px 7px;border-radius:6px;background:#183e2b;color:#91efb8;font-size:9px;vertical-align:middle}
+.level-progress-track{height:11px;margin:15px 0 9px;border:1px solid #344b3d;border-radius:99px;background:#0a100c;overflow:hidden}
+.level-progress-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#43b982,#a9f2c5);transition:width .35s ease}
+.level-panel p,.account-feature-heading p{margin:0;color:#95a39a;font-size:11px;line-height:1.55}
+.account-milestones{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.account-milestone{padding:5px 8px;border:1px solid #343d37;border-radius:7px;background:#111612;color:#7e8b82;font-size:9px;font-weight:800}
+.account-milestone.unlocked{border-color:#3c7558;background:#14281c;color:#a9edc1}
+.creator-code-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:15px 0}
+.creator-code-row code{flex:1;min-width:190px;border:1px dashed #53685a;border-radius:9px;padding:11px 13px;background:#0b100d;color:#a9f2c5;font-size:14px;font-weight:900;letter-spacing:1.2px;overflow-wrap:anywhere}
+.creator-verification-form,.team-message-form{display:grid;gap:9px;margin-top:12px}
+.creator-verification-form label,.team-message-form label{color:#b5c0b8;font-size:11px;font-weight:750}
+.creator-verification-panel small{display:block;margin-top:9px;color:#87948b;font-size:10px;line-height:1.5}
+.team-message-form textarea{resize:vertical;min-height:105px}
+.team-message-footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.team-message-footer span{color:#87958b;font-size:10px}
+.team-message-history{margin-top:20px}
+.team-message-history h4{margin:0 0 10px;font-size:13px}
+.team-message-item{padding:12px;margin-top:8px;border:1px solid #2d3831;border-radius:10px;background:#0e130f}
+.team-message-item b{font-size:12px}
+.team-message-item p{margin:6px 0;color:#b9c5bd;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.team-message-item small{color:#829087;font-size:9px}
+.team-message-item .status-pill{margin-left:7px}
+.admin-message-row{align-items:flex-start}
+.admin-message-body{white-space:pre-wrap;overflow-wrap:anywhere;color:#bfc9c2;font-size:12px;margin:8px 0}
+@media(max-width:700px){
+ .ranking-podium{grid-template-columns:1fr}
+ .ranking-toolbar{grid-template-columns:1fr}
+ .ranking-row{grid-template-columns:34px minmax(0,1fr) auto;gap:8px;padding:11px}
+ .ranking-row-stats{font-size:10px}
+ .ranking-copy{grid-column:2/-1;justify-self:start}
+ .level-panel-top,.account-feature-heading{flex-direction:column}
+ .level-match-copy{text-align:left}
+ .creator-code-row{align-items:stretch}
+ .creator-code-row code{flex-basis:100%}
+ .team-message-footer{align-items:stretch;flex-direction:column}
+ .team-message-footer button{width:100%}
+}

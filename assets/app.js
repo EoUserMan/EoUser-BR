@@ -268,6 +268,7 @@
       syncTermsGate(account);
       disconnected.classList.add("hidden");
       panel.classList.remove("hidden");
+      window.dispatchEvent(new CustomEvent("eouser:account-loaded", { detail: account }));
       $("accountDisplayName").textContent = account.displayName || "Jogador";
       $("accountDisplayTags").innerHTML = renderCcTagPills(account.tags);
       $("accountDisplayVerified").innerHTML = renderVerifiedLabel(account.verified);

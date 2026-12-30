@@ -147,7 +147,19 @@ public sealed class VerifiedBadgeListener : IEventListener
 
     private static string BuildTagPrefix(ProfileStatus? profile)
     {
-        var labels = (profile?.Tags ?? [])
+        var labels = new List<string>();
+        if (profile?.RankPosition is >= 1 and <= 3)
+        {
+            var rankColor = profile.RankPosition switch
+            {
+                1 => "#FFE59A",
+                2 => "#D1D5DB",
+                _ => "#FFC29B"
+            };
+            labels.Add($"<color={rankColor}>[T {profile.RankPosition}]</color>");
+        }
+
+        var customLabels = (profile?.Tags ?? [])
             .Select(tag => new
             {
                 Name = SanitizeTagName(tag.Name),
@@ -156,13 +168,11 @@ public sealed class VerifiedBadgeListener : IEventListener
             .Where(tag => !string.IsNullOrWhiteSpace(tag.Name))
             .GroupBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
-            .Take(2)
-            // Among Us player names are rendered with TextMeshPro rich text.
-            // Apply the selected CC tag color to the complete [TAG] label.
-            .Select(tag => $"<color={tag.Color}>[{tag.Name}]</color>")
-            .ToArray();
+            .Take(Math.Max(0, 2 - labels.Count))
+            .Select(tag => $"<color={tag.Color}>[{tag.Name}]</color>");
 
-        if (labels.Length == 0)
+        labels.AddRange(customLabels);
+        if (labels.Count == 0)
             return string.Empty;
 
         return TagStartMarker + string.Join(" ", labels) + TagEndMarker + " ";
@@ -237,6 +247,7 @@ public sealed class VerifiedBadgeListener : IEventListener
     {
         public bool TermsAccepted { get; set; }
         public bool Verified { get; set; }
+        public int? RankPosition { get; set; }
         public List<ProfileTag>? Tags { get; set; }
     }
 

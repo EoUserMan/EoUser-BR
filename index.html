@@ -7,7 +7,7 @@
   <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
   <title>EoUser-BR — Região oficial</title>
   <link rel="icon" href="assets/site-icon.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=4.3">
+  <link rel="stylesheet" href="assets/style.css?v=4.4">
 </head>
 <body>
   <header class="site-header">
@@ -98,8 +98,16 @@
 
     <section class="section-wrap section tab-page hidden" id="ranking">
       <nav class="section-tabs" aria-label="Abas desta seção"><a href="#ranking" class="active">Ranking</a><a href="#criadores">Criadores</a><a href="#ajuda">Ajuda</a></nav>
-      <div class="section-heading"><div><div class="eyebrow">DESTAQUES DA COMUNIDADE</div><h2>Ranking</h2><p>O ranking competitivo será exibido quando a coleta de estatísticas validadas estiver ativa.</p></div></div>
-      <div class="coming-panel"><div class="coming-icon">↗</div><div><b>Estatísticas em preparação</b><p>Partidas, vitórias, tarefas e eliminações precisam ser registradas e validadas pelo servidor. Nenhum ponto fictício será exibido.</p></div><span class="status-pill muted">EM PREPARAÇÃO</span></div>
+      <div class="section-heading ranking-heading"><div><div class="eyebrow">DESTAQUES DA COMUNIDADE</div><h2>Ranking EoUser-BR</h2><p>Classificação baseada nas partidas concluídas e registradas pelo servidor.</p></div><button class="button button-outline small" id="rankingRefresh" type="button">↻ Atualizar</button></div>
+      <p class="ranking-status" id="rankingStatus" role="status">Carregando classificação…</p>
+      <div class="ranking-podium" id="rankingPodium" aria-label="Top 3 da região"></div>
+      <div class="ranking-toolbar">
+        <input id="rankingSearch" type="search" maxlength="50" placeholder="Buscar jogador ou Friend Code" aria-label="Buscar jogador no ranking">
+        <select id="rankingFilter" aria-label="Filtrar ranking"><option value="all">Todos os jogadores</option><option value="top3">Somente Top 3</option><option value="level50">Nível 50 ou superior</option></select>
+        <select id="rankingSort" aria-label="Ordenar ranking"><option value="rank">Posição oficial</option><option value="matches">Mais partidas</option><option value="level">Maior nível</option><option value="name">Nome A–Z</option></select>
+      </div>
+      <div class="ranking-list" id="rankingList"><div class="empty-state">Carregando ranking…</div></div>
+      <p class="ranking-updated" id="rankingUpdated"></p>
     </section>
 
     <section class="section-dark tab-page hidden" id="criadores">
@@ -148,11 +156,37 @@
           <article class="account-stat"><b id="accountCodeCount">0 / 30</b><span>CÓDIGOS COLETADOS</span></article>
           <article class="account-stat"><b id="accountRole">Jogador</b><span>STATUS DA CONTA</span></article>
         </div>
+        <section class="level-panel" aria-label="Progresso de nível">
+          <div class="level-panel-top"><div><div class="eyebrow">PROGRESSO DO JOGADOR</div><h3>Nível <strong id="accountLevel">1</strong><span id="accountLevelMax" class="level-max hidden">MÁXIMO</span></h3></div><span id="accountLevelMatches" class="level-match-copy">0 / 5 partidas para o próximo nível</span></div>
+          <div class="level-progress-track" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="accountLevelProgress"></span></div>
+          <p id="accountLevelHint">Cada 5 partidas concluídas aumentam seu nível. O limite é 100.</p>
+          <div id="accountMilestones" class="account-milestones"></div>
+        </section>
         <form id="accountProfileForm" class="account-edit">
           <div><label for="accountDisplayNameInput">Nome de exibição no portal</label><input id="accountDisplayNameInput" name="displayName" maxlength="32" minlength="2" placeholder="Como você quer aparecer?" required></div>
           <button class="button button-light" type="submit">Salvar nome</button>
           <p class="form-feedback" id="accountProfileFeedback" role="status"></p>
         </form>
+        <section class="account-feature-panel creator-verification-panel">
+          <div class="account-feature-heading"><div><div class="eyebrow">IDENTIDADE DO CRIADOR</div><h3>Verificar meu canal</h3><p>Gere um código exclusivo, coloque-o na descrição pública do seu canal do YouTube e confirme aqui.</p></div><span id="creatorVerificationStatus" class="status-pill muted">NÃO INICIADO</span></div>
+          <div class="creator-code-row"><code id="creatorVerificationCode">Seu código ainda não foi gerado</code><button id="creatorGenerateButton" class="button button-outline small" type="button">Gerar código</button><button id="creatorCopyButton" class="button button-outline small hidden" type="button">Copiar</button></div>
+          <form id="creatorVerificationForm" class="creator-verification-form hidden">
+            <label for="creatorChannelUrl">Link do canal do YouTube</label><input id="creatorChannelUrl" name="channelUrl" type="url" maxlength="240" placeholder="https://www.youtube.com/@seucanal" required>
+            <button id="creatorVerifyButton" class="button button-light" type="submit">Verificar descrição do canal</button>
+          </form>
+          <p id="creatorVerificationFeedback" class="form-feedback" role="status"></p>
+          <small>O selo só é liberado quando o servidor encontra seu código na página pública do canal. O código não pode ser reutilizado por outro perfil.</small>
+        </section>
+        <section class="account-feature-panel team-message-panel">
+          <div class="account-feature-heading"><div><div class="eyebrow">SUPORTE EOUSER-BR</div><h3>Mensagem para a equipe</h3><p>Envie uma dúvida, sugestão ou relato diretamente para a equipe da região.</p></div></div>
+          <form id="teamMessageForm" class="team-message-form">
+            <label for="teamMessageSubject">Assunto</label><input id="teamMessageSubject" name="subject" maxlength="80" minlength="3" placeholder="Sobre o que você quer falar?" required>
+            <label for="teamMessageBody">Mensagem</label><textarea id="teamMessageBody" name="message" rows="4" maxlength="1200" minlength="5" placeholder="Escreva sua mensagem para a equipe…" required></textarea>
+            <div class="team-message-footer"><span id="teamMessageCounter">0 / 1200</span><button id="teamMessageSend" class="button button-light" type="submit">Enviar mensagem</button></div>
+            <p id="teamMessageFeedback" class="form-feedback" role="status"></p>
+          </form>
+          <div class="team-message-history"><h4>Mensagens enviadas</h4><div id="teamMessageHistory"><div class="empty-state">Nenhuma mensagem enviada ainda.</div></div></div>
+        </section>
         <div class="account-last-reward" id="accountLastReward">Finalize uma partida na região para participar do sorteio de códigos.</div>
         <div class="account-collection-heading">
           <div><div class="eyebrow">COLEÇÃO PESSOAL</div><h3>Códigos personalizados</h3><p>Ao terminar uma partida, você recebe um sorteio por categoria. Quando desbloquear um código, poderá ativá-lo aqui para usar nas próximas salas que criar. Códigos configurados pelo Admin também continuam podendo ser coletados.</p></div>
@@ -252,6 +286,7 @@
           <button class="admin-tab active" data-admin-tab="overview">Visão geral</button>
           <button class="admin-tab" data-admin-tab="requests">Pedidos de CC</button>
           <button class="admin-tab" data-admin-tab="profiles">Perfis</button>
+          <button class="admin-tab" data-admin-tab="messages">Mensagens da comunidade</button>
           <button class="admin-tab" data-admin-tab="games">Salas e jogadores</button>
           <button class="admin-tab" data-admin-tab="codes">Códigos personalizados</button>
           <button class="admin-tab" data-admin-tab="server">Servidor</button>
@@ -261,6 +296,10 @@
         <div class="admin-pane hidden" id="admin-profiles">
           <form id="profileAdminForm" class="inline-admin-form"><input name="friendCode" placeholder="Friend Code" required><select name="field"><option value="verified">Verificado</option><option value="creator">Criador de conteúdo (CC)</option></select><select name="enabled"><option value="true">Ativar</option><option value="false">Remover</option></select><button class="button button-light" type="submit">Aplicar</button></form>
           <div id="adminProfiles" class="admin-list"></div>
+        </div>
+        <div class="admin-pane hidden" id="admin-messages">
+          <p class="small-muted">Mensagens enviadas por jogadores. Marque como lida depois de revisar.</p>
+          <div id="adminCommunityMessages" class="admin-list"><div class="empty-state">Carregando mensagens…</div></div>
         </div>
         <div class="admin-pane hidden" id="admin-games">
           <h3>Salas ativas</h3><div id="adminGames" class="admin-list"></div>
@@ -347,6 +386,7 @@
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-  <script src="assets/app.js?v=3.11" defer></script>
+  <script src="assets/app.js?v=3.12" defer></script>
+  <script src="assets/community.js?v=1.0" defer></script>
 </body>
 </html>

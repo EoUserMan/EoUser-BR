@@ -23,4 +23,11 @@ jobs:
       - name: Check VPS installer
         run: bash -n deploy/install.sh
       - name: Check website JavaScript
-        run: node --check assets/app.js
+        run: |
+          node --check assets/app.js
+          node --check assets/community.js
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build EoUser-BR Site API
+        run: dotnet build server-api/EoUserBR.SiteApi.csproj --configuration Release
