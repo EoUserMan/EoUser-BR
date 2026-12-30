@@ -119,9 +119,8 @@
       return '<span class="cc-player-tag' + (color2 ? ' dual' : '') + '"' + tagStyleAttribute(color, color2) + '>[' + esc(tag.name || "TAG") + ']</span>';
     }).join("") + '</span>';
   };
-  const renderVerifiedLabel = (verified) => verified
-    ? '<span class="verified-label">[Verificado]</span>'
-    : "";
+  // Keep the verified position as the graphic badge, never as literal text.
+  const renderVerifiedLabel = (verified) => verified ? badge("verified", "blue") : "";
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   async function accountRequest(path, options = {}) {
     const identityToken = await getSupabaseAccessToken();
