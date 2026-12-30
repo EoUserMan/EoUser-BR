@@ -101,6 +101,9 @@
       return '<span class="cc-player-tag' + (color2 ? ' dual' : '') + '"' + tagStyleAttribute(color, color2) + '>[' + esc(tag.name || "TAG") + ']</span>';
     }).join("") + '</span>';
   };
+  const renderVerifiedLabel = (verified) => verified
+    ? '<span class="verified-label">[Verificado]</span>'
+    : "";
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   async function accountRequest(path, options = {}) {
     const identityToken = await getSupabaseAccessToken();
@@ -150,8 +153,8 @@
             : player;
           const name = esc(item.displayName || item.name || "Jogador");
           const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
-          const verifiedMark = item.verified ? badge("verified", item.verifyColor || "white") : '';
-          return '<span class="room-cc-person">' + creatorMark + '<b>' + name + '</b>' + renderCcTagPills(item.tags) + verifiedMark + '</span>';
+          const verifiedMark = renderVerifiedLabel(item.verified);
+          return '<span class="room-cc-person">' + creatorMark + renderCcTagPills(item.tags) + '<b>' + name + '</b>' + verifiedMark + '</span>';
         }).join('') + '</div>'
       : '';
     return '<article class="room-card ' + (room.isFeatured ? 'room-featured' : '') + '">' +
@@ -231,8 +234,7 @@
     try {
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
-      const badges = (p.verified ? badge("verified", p.verifyColor || "white") + '<span class="status-pill">Verificado</span>' : "") + (p.creator ? badge("creator") : "");
-      box.innerHTML = '<div><div class="profile-name">' + esc(p.displayName || "Jogador") + renderCcTagPills(p.tags) + (p.verified ? badge("verified", p.verifyColor || "white") : "") + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + renderVerifiedLabel(p.verified) + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
     } catch (e) { box.textContent = e.message; }
   });
 
@@ -254,6 +256,7 @@
       panel.classList.remove("hidden");
       $("accountDisplayName").textContent = account.displayName || "Jogador";
       $("accountDisplayTags").innerHTML = renderCcTagPills(account.tags);
+      $("accountDisplayVerified").innerHTML = renderVerifiedLabel(account.verified);
       $("accountFriendCode").textContent = account.friendCode || "";
       $("accountMatches").textContent = account.matchesPlayed ?? 0;
       const collected = new Set((account.collectedCodes || []).map(code => String(code).toUpperCase()));
@@ -261,8 +264,7 @@
       $("accountCodeCount").textContent = collected.size + " / 30";
       $("accountRole").textContent = account.role === "owner" ? "Proprietário" : account.creator ? "CC" : account.verified ? "Verificado" : "Jogador";
       $("accountBadges").innerHTML =
-        (account.creator ? '<span class="creator-mark">CC</span>' : '') +
-        (account.verified ? badge("verified") : '');
+        (account.creator ? '<span class="creator-mark">CC</span>' : '');
       $("accountDisplayNameInput").value = account.displayName || "";
 
       const catalog = Array.isArray(account.codeCatalog) ? account.codeCatalog : [];
