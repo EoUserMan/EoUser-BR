@@ -722,8 +722,13 @@
     }
     document.querySelectorAll("main > section").forEach(section =>
       section.classList.toggle("hidden", section.id !== id));
-    document.querySelectorAll("#mainNav a").forEach(link =>
-      link.classList.toggle("active", link.getAttribute("href") === "#" + id));
+    const group = id === "inicio" ? "inicio" : ["salas"].includes(id) ? "jogar" : ["ranking","criadores","ajuda"].includes(id) ? "ranking" : ["minha-conta","perfil","cc-panel","admin"].includes(id) ? "conta" : id;
+    document.querySelectorAll("#mainNav a").forEach(link => {
+      const target = link.getAttribute("href");
+      const key = target === "#inicio" ? "inicio" : target === "#salas" ? "jogar" : target === "#ranking" ? "ranking" : target === "#minha-conta" ? "conta" : "";
+      link.classList.toggle("active", key === group);
+    });
+    document.querySelectorAll(".section-tabs a").forEach(link => link.classList.toggle("active", link.getAttribute("href") === "#" + id));
   }
 
   function activateFromHash() {
