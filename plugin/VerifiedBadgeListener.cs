@@ -20,6 +20,8 @@ public sealed class VerifiedBadgeListener : IEventListener
     // an old tag even if that tag has since been edited or deleted.
     private const string TagStartMarker = "\u2060";
     private const string TagEndMarker = "\u2061";
+    private const string VerifiedStartMarker = "\u2062";
+    private const string VerifiedEndMarker = "\u2065";
     private const string LegacyTextBadge = " ✓\u20DD";
     private const string LegacyVerifiedLabel = " [Verificado]";
 
@@ -80,8 +82,11 @@ public sealed class VerifiedBadgeListener : IEventListener
                 return;
 
             var tagPrefix = BuildTagPrefix(profile);
-            // The verified indicator is a symbol, not the literal word "[Verificado]".
-            var verifiedSuffix = profile?.Verified == true ? LegacyTextBadge : string.Empty;
+            // Color the in-game verified glyph from the authoritative profile setting.
+            // Markers let reconnects remove the previous version even after its color changes.
+            var verifiedSuffix = profile?.Verified == true
+                ? VerifiedStartMarker + $" <color={VerifiedColorHex(profile.VerifiedColor)}>✓\u20DD</color>" + VerifiedEndMarker
+                : string.Empty;
             var desiredName = tagPrefix + cleanName + verifiedSuffix;
 
             if (!string.Equals(currentName, desiredName, StringComparison.Ordinal))
@@ -200,6 +205,28 @@ public sealed class VerifiedBadgeListener : IEventListener
         _ => "#9AF0C2"
     };
 
+    private static string VerifiedColorHex(string? color) => color?.Trim().ToLowerInvariant() switch
+    {
+        "white" => "#F1F4F7",
+        "red" => "#FF9CA3",
+        "blue" => "#9CC9FF",
+        "purple" => "#D8B5FF",
+        "yellow" => "#FFE19B",
+        "orange" => "#FFC29B",
+        "pink" => "#FFB5D2",
+        "cyan" => "#9CECF4",
+        "lime" => "#D1F59A",
+        "teal" => "#98E6D3",
+        "indigo" => "#B9BAFF",
+        "magenta" => "#F2A8EC",
+        "gold" => "#FFE59A",
+        "black" => "#F2F3F4",
+        "coral" => "#FFB1A6",
+        "sky" => "#A8DDFF",
+        "mint" => "#9AF0C2",
+        _ => "#D1D5DB"
+    };
+
     private static string SanitizeTagName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -215,7 +242,7 @@ public sealed class VerifiedBadgeListener : IEventListener
 
     private static string RemovePreviousDecorations(string value)
     {
-        var clean = value
+        var clean = RemoveMarkedSegment(value, VerifiedStartMarker, VerifiedEndMarker)
             .Replace("\u2063", string.Empty, StringComparison.Ordinal)
             .Replace("\u2064", string.Empty, StringComparison.Ordinal)
             .Replace(LegacyTextBadge, string.Empty, StringComparison.Ordinal);
@@ -243,10 +270,28 @@ public sealed class VerifiedBadgeListener : IEventListener
         return clean;
     }
 
+    private static string RemoveMarkedSegment(string value, string startMarker, string endMarker)
+    {
+        var clean = value;
+        while (true)
+        {
+            var start = clean.IndexOf(startMarker, StringComparison.Ordinal);
+            if (start < 0) return clean;
+            var end = clean.IndexOf(endMarker, start + startMarker.Length, StringComparison.Ordinal);
+            if (end < 0)
+            {
+                clean = clean.Remove(start, startMarker.Length);
+                continue;
+            }
+            clean = clean.Remove(start, end + endMarker.Length - start);
+        }
+    }
+
     private sealed class ProfileStatus
     {
         public bool TermsAccepted { get; set; }
         public bool Verified { get; set; }
+        public string? VerifiedColor { get; set; }
         public int? RankPosition { get; set; }
         public List<ProfileTag>? Tags { get; set; }
     }
