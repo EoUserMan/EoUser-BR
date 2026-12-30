@@ -134,7 +134,7 @@ app.MapPost("/internal/matches/history", async (SignedMatchHistoryInput input) =
 
     var payload = JsonSerializer.Serialize(match, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
-    var canonical = $"match-history\\n{payloadHash}\\n{input.Timestamp}";
+    var canonical = $"match-history\n{payloadHash}\n{input.Timestamp}";
     if (!VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
         return Results.Unauthorized();
 
