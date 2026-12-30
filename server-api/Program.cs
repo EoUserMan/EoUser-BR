@@ -71,6 +71,7 @@ app.MapGet("/ranking", async () =>
             level = LevelForMatches(account.MatchesPlayed),
             verified = profile?.Verified == true ||
                 string.Equals(account.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase),
+            verifiedColor = profile?.VerifiedColor ?? "gray",
             tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()
                 ?? Array.Empty<CcPublicTag>(),
             lastPlayedAt = account.LastPlayedAt
@@ -286,6 +287,7 @@ app.MapGet("/rooms", async () =>
                         ["friendCode"] = profile.FriendCode,
                         ["displayName"] = display,
                         ["verified"] = profile.Verified,
+                        ["verifiedColor"] = profile.VerifiedColor ?? "gray",
                         ["creator"] = profile.Creator,
                         ["tags"] = tags
                     });
@@ -365,6 +367,7 @@ app.MapGet("/account", async (HttpContext context) =>
         collectedCodes = stats.CollectedCodes,
         codeCatalog = CustomRoomCodes.All,
         verified = isOwner || profile?.Verified == true,
+        verifiedColor = profile?.VerifiedColor ?? "gray",
         creator = isOwner || profile?.Creator == true,
         role = isOwner ? "owner" : (profile?.Role ?? "player"),
         tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()
@@ -597,6 +600,7 @@ app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
         friendCode = profile?.FriendCode ?? friendCode,
         displayName = isOwner ? (string.IsNullOrWhiteSpace(profile?.DisplayName) ? "EoUser" : profile.DisplayName) : (profile?.DisplayName ?? ""),
         verified = isOwner || profile?.Verified == true,
+        verifiedColor = profile?.VerifiedColor ?? "gray",
         creator = isOwner || profile?.Creator == true,
         role = isOwner ? "owner" : (profile?.Role ?? "player"),
         tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()
@@ -631,10 +635,28 @@ app.MapGet("/cc/dashboard", async (HttpContext context) =>
     {
         friendCode = identity.FriendCode,
         displayName = profile?.DisplayName ?? identity.FriendCode.Split('#')[0],
+        verified = string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase) || profile?.Verified == true,
+        verifiedColor = profile?.VerifiedColor ?? "gray",
         managedTags = await store.GetCcManagedTagsAsync(identity.FriendCode),
         history = await store.GetCcAuditAsync(identity.FriendCode, 30),
         tagLimitPerPlayer = 5
     });
+});
+
+app.MapPost("/cc/verified-color", async (HttpContext context, VerifiedColorInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!await HasCcAccessAsync(identity.FriendCode)) return Results.StatusCode(403);
+    var color = (input.Color ?? "").Trim().ToLowerInvariant();
+    if (!VerifiedBadgeColors.All.Contains(color))
+        return Results.BadRequest(new { error = "Escolha uma cor válida para o selo." });
+    var isOwner = string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase);
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    if (!isOwner && profile?.Verified != true)
+        return Results.Conflict(new { error = "Somente contas verificadas podem personalizar o selo." });
+    await store.SetVerifiedColorAsync(identity.FriendCode, color, isOwner);
+    return Results.Ok(new { ok = true, verifiedColor = color });
 });
 
 app.MapGet("/cc/players", async (HttpContext context, string? q) =>
@@ -827,6 +849,21 @@ app.MapPost("/admin/profiles/status", async (HttpContext context, ProfileStatusI
         return Results.BadRequest(new { error = "Friend Code ou campo inválido." });
     await store.SetProfileStatusAsync(input.FriendCode, input.Field, input.Enabled);
     return Results.Ok(new { ok = true });
+});
+
+app.MapPost("/admin/profiles/verified-color", async (HttpContext context, ProfileVerifiedColorInput input) =>
+{
+    if (GetSession(context) is null) return Results.Unauthorized();
+    var friendCode = (input.FriendCode ?? "").Trim();
+    var color = (input.Color ?? "").Trim().ToLowerInvariant();
+    if (!FriendCode.IsValid(friendCode) || !VerifiedBadgeColors.All.Contains(color))
+        return Results.BadRequest(new { error = "Friend Code ou cor inválidos." });
+    var isOwner = string.Equals(friendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase);
+    var profile = await store.FindProfileAsync(friendCode);
+    if (!isOwner && profile?.Verified != true)
+        return Results.Conflict(new { error = "Esse perfil não possui verificação ativa." });
+    await store.SetVerifiedColorAsync(friendCode, color, isOwner);
+    return Results.Ok(new { ok = true, verifiedColor = color });
 });
 
 app.MapPost("/admin/broadcast", async (HttpContext context, BroadcastInput input) =>
@@ -1091,11 +1128,22 @@ internal sealed record CcRequestInput(string? FriendCode, string? DisplayName, s
 internal sealed record CcTagInput(string? FriendCode, string? Name, string? Color, string? Color2, string? TagId);
 internal sealed record CcTagDeleteInput(string? FriendCode, string? TagId);
 internal sealed record CcPublicTag(string Name, string Color, string? Color2);
-internal sealed record CcPlayerSearchResult(string FriendCode, string DisplayName, bool Verified, bool Creator, string Role, IReadOnlyList<CcPublicTag> Tags);
+internal sealed record CcPlayerSearchResult(string FriendCode, string DisplayName, bool Verified, string VerifiedColor, bool Creator, string Role, IReadOnlyList<CcPublicTag> Tags);
 internal sealed record CcManagedTag(string Id, string FriendCode, string DisplayName, string Name, string Color, string? Color2, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 internal sealed record MatchCodeReward(string MatchId, string Code, string Name, string Category, int ChancePercent, DateTimeOffset AwardedAt);
 internal sealed record CcAuditView(string Id, string Action, string FriendCode, string TagName, DateTimeOffset At);
 internal sealed record ProfileStatusInput(string FriendCode, string Field, bool Enabled);
+internal sealed record VerifiedColorInput(string Color);
+internal sealed record ProfileVerifiedColorInput(string FriendCode, string Color);
+
+internal static class VerifiedBadgeColors
+{
+    public static readonly HashSet<string> All = new(StringComparer.Ordinal)
+    {
+        "gray", "mint", "white", "red", "blue", "purple", "yellow", "orange", "pink",
+        "cyan", "lime", "teal", "indigo", "magenta", "gold", "black", "coral", "sky"
+    };
+}
 internal sealed record BroadcastInput(string Message);
 internal sealed record GameMessageInput(string GameCode, string Message);
 internal sealed record KickInput(int ClientId, string? Reason);
@@ -1266,6 +1314,7 @@ internal sealed class SiteProfile
     public string FriendCode { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public bool Verified { get; set; }
+    public string VerifiedColor { get; set; } = "gray";
     public bool Creator { get; set; }
     public string Role { get; set; } = "player";
     public List<ProfileTag> Tags { get; set; } = new();
@@ -1637,7 +1686,7 @@ internal sealed class SiteStore
                     (!string.IsNullOrWhiteSpace(account?.DisplayName) ? account.DisplayName : profile.FriendCode.Split('#')[0]);
                 if (!profile.FriendCode.Contains(query, StringComparison.OrdinalIgnoreCase) &&
                     !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-                results.Add(new CcPlayerSearchResult(profile.FriendCode, displayName, profile.Verified, profile.Creator,
+                results.Add(new CcPlayerSearchResult(profile.FriendCode, displayName, profile.Verified, profile.VerifiedColor ?? "gray", profile.Creator,
                     profile.Role, profile.Tags.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()));
             }
             foreach (var account in accounts)
@@ -1646,7 +1695,7 @@ internal sealed class SiteStore
                 var displayName = string.IsNullOrWhiteSpace(account.DisplayName) ? account.FriendCode.Split('#')[0] : account.DisplayName;
                 if (!account.FriendCode.Contains(query, StringComparison.OrdinalIgnoreCase) &&
                     !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-                results.Add(new CcPlayerSearchResult(account.FriendCode, displayName, false, false, "player", Array.Empty<CcPublicTag>()));
+                results.Add(new CcPlayerSearchResult(account.FriendCode, displayName, false, "gray", false, "player", Array.Empty<CcPublicTag>()));
             }
             return results.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).Take(30).ToList();
         }
@@ -1815,6 +1864,34 @@ internal sealed class SiteStore
 
             if (field == "verified") profile.Verified = enabled;
             if (field == "creator") profile.Creator = enabled;
+            await WriteListAsync(_profilesPath, profiles);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task SetVerifiedColorAsync(string friendCode, string color, bool createAsVerified = false)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var profiles = await LoadProfilesLockedAsync();
+            var profile = profiles.FirstOrDefault(item =>
+                string.Equals(item.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase));
+            if (profile is null)
+            {
+                profile = new SiteProfile
+                {
+                    FriendCode = friendCode,
+                    DisplayName = friendCode.Split('#')[0],
+                    Verified = createAsVerified,
+                    VerifiedColor = color
+                };
+                profiles.Add(profile);
+            }
+            else
+            {
+                profile.VerifiedColor = color;
+            }
             await WriteListAsync(_profilesPath, profiles);
         }
         finally { _gate.Release(); }
