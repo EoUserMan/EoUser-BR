@@ -644,3 +644,9 @@ input:focus,textarea:focus,select:focus{
  .team-message-footer{align-items:stretch;flex-direction:column}
  .team-message-footer button{width:100%}
 }
+
+
+/* Ranking: player rows open the public profile panel. */
+.ranking-player-clickable{cursor:pointer;transition:border-color .18s ease,transform .18s ease}
+.ranking-player-clickable:hover,.ranking-player-clickable:focus-visible{border-color:var(--accent,#9af0c2);outline:none}
+.ranking-profile-panel{margin-top:22px;scroll-margin:24px}
