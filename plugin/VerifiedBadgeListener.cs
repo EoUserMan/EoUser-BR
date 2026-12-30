@@ -11,8 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace EoUserBRPlugin;
 
 /// <summary>
-/// Adds CC tags before the player name and the verified label after it.
-/// Tags are read from the public EoUser-BR profile API.
+/// Enforces versioned EoUser-BR terms acceptance and adds profile tags/badges.
+/// The server-side profile API is authoritative; missing status or API errors deny entry.
 /// </summary>
 public sealed class VerifiedBadgeListener : IEventListener
 {
@@ -43,9 +43,6 @@ public sealed class VerifiedBadgeListener : IEventListener
         var friendCode = e.ClientPlayer.Client.FriendCode?.Trim();
         var playerInfo = e.PlayerControl.PlayerInfo;
 
-        if (playerInfo is null)
-            return;
-
         if (string.IsNullOrWhiteSpace(friendCode) || !friendCode.Contains('#'))
         {
             await e.ClientPlayer.Client.DisconnectAsync(
@@ -58,10 +55,7 @@ public sealed class VerifiedBadgeListener : IEventListener
         {
             var profile = await Http.GetFromJsonAsync<ProfileStatus>(
                 ProfileApi + Uri.EscapeDataString(friendCode));
-            if (profile is null)
-                return;
-
-            if (!profile.TermsAccepted)
+            if (profile?.TermsAccepted != true)
             {
                 var link = await CreateTermsTicketAsync(friendCode);
                 await e.ClientPlayer.Client.DisconnectAsync(
@@ -70,6 +64,9 @@ public sealed class VerifiedBadgeListener : IEventListener
                 _logger.LogInformation("[EoUser-BR] {FriendCode} disconnected: terms acceptance is required.", friendCode);
                 return;
             }
+
+            if (playerInfo is null)
+                return;
 
             var currentName = playerInfo.CurrentOutfit.PlayerName;
             if (string.IsNullOrWhiteSpace(currentName))
@@ -102,8 +99,20 @@ public sealed class VerifiedBadgeListener : IEventListener
         {
             _logger.LogWarning(
                 ex,
-                "[EoUser-BR] Could not apply profile tags for {FriendCode}.",
+                "[EoUser-BR] Could not verify terms/profile for {FriendCode}; denying entry to avoid bypass.",
                 friendCode);
+            try
+            {
+                await e.ClientPlayer.Client.DisconnectAsync(
+                    DisconnectReason.Custom,
+                    "EoUser-BR: não foi possível confirmar sua aceitação dos termos. Verifique sua conexão e tente entrar novamente.");
+            }
+            catch (Exception disconnectError)
+            {
+                _logger.LogError(disconnectError,
+                    "[EoUser-BR] Could not disconnect {FriendCode} after verification failure.",
+                    friendCode);
+            }
         }
     }
 
@@ -120,7 +129,7 @@ public sealed class VerifiedBadgeListener : IEventListener
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds();
-        var signedText = $"{token}\\n{friendCode.ToLowerInvariant()}\\n{expiresAt}";
+        var signedText = $"{token}\n{friendCode.ToLowerInvariant()}\n{expiresAt}";
         var signature = Convert.ToHexString(HMACSHA256.HashData(
             Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(signedText))).ToLowerInvariant();
 
