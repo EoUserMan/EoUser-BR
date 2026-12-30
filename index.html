@@ -112,16 +112,31 @@
 
     <section class="section-dark tab-page hidden" id="criadores">
       <div class="section-wrap section creator-layout">
-        <div><div class="eyebrow">FAÇA PARTE</div><h2>Programa de<br>criadores de conteúdo.</h2><p>Envie sua solicitação para participar como CC da comunidade EoUser-BR. O Friend Code identifica seu perfil; a aprovação é feita pelo proprietário.</p></div>
-        <form class="form-card" id="ccForm">
-          <label>Friend Code do Among Us<input name="friendCode" id="ccFriendCode" placeholder="Nome#1234" maxlength="40" required></label>
-          <label>Nome que você usa<input name="displayName" placeholder="Seu nome no jogo" maxlength="40" required></label>
-          <label>Canal ou perfil de conteúdo<input name="channelUrl" placeholder="https://youtube.com/@seucanal" maxlength="240" required></label>
-          <label>Conte um pouco sobre seu conteúdo<textarea name="description" rows="3" maxlength="700" placeholder="O que você publica?"></textarea></label>
-          <button class="button button-light full" type="submit">Enviar solicitação <span>→</span></button>
-          <p class="form-feedback" id="ccFeedback" role="status"></p>
-          <small>Não informe senha, código de login ou token. O Friend Code é apenas um identificador.</small>
-        </form>
+        <div>
+          <div class="eyebrow">FAÇA PARTE</div>
+          <h2>Seja um Criador de Conteúdo.</h2>
+          <p>Peça para entrar na equipe de criadores da comunidade EoUser-BR. Primeiro, confirme que o canal do YouTube é seu; depois, a equipe vai analisar sua solicitação.</p>
+          <p>Você precisa estar conectado à sua conta EoUser-BR pelo comando <strong>/site</strong> dentro do jogo.</p>
+        </div>
+        <div class="form-card creator-verification-panel">
+          <div class="account-feature-heading">
+            <div><div class="eyebrow">SOLICITAÇÃO DE CC</div><h3>Confirmar meu canal</h3><p>Informe o link do canal, gere seu código e coloque-o na descrição pública do YouTube.</p></div>
+            <span id="creatorVerificationStatus" class="status-pill muted">NÃO INICIADO</span>
+          </div>
+          <p id="creatorConnectionRequired" class="form-feedback" role="status">Para começar, entre no jogo e digite /site para conectar sua conta.</p>
+          <form id="creatorVerificationForm" class="creator-verification-form">
+            <label for="creatorChannelUrl">Link do canal do YouTube</label>
+            <input id="creatorChannelUrl" name="channelUrl" type="url" maxlength="240" placeholder="https://www.youtube.com/@seucanal" required>
+            <div class="creator-code-row">
+              <code id="creatorVerificationCode">Seu código ainda não foi gerado</code>
+              <button id="creatorGenerateButton" class="button button-outline small" type="button">Gerar código</button>
+              <button id="creatorCopyButton" class="button button-outline small hidden" type="button">Copiar</button>
+            </div>
+            <button id="creatorVerifyButton" class="button button-light full" type="submit">Conferir</button>
+          </form>
+          <p id="creatorVerificationFeedback" class="form-feedback" role="status"></p>
+          <small>Quando o código for encontrado na descrição pública, o canal será confirmado e sua solicitação irá para a equipe. Isso não aprova automaticamente o cargo de CC.</small>
+        </div>
       </div>
     </section>
 
@@ -167,16 +182,7 @@
           <button class="button button-light" type="submit">Salvar nome</button>
           <p class="form-feedback" id="accountProfileFeedback" role="status"></p>
         </form>
-        <section class="account-feature-panel creator-verification-panel">
-          <div class="account-feature-heading"><div><div class="eyebrow">IDENTIDADE DO CRIADOR</div><h3>Verificar meu canal</h3><p>Gere um código exclusivo, coloque-o na descrição pública do seu canal do YouTube e confirme aqui.</p></div><span id="creatorVerificationStatus" class="status-pill muted">NÃO INICIADO</span></div>
-          <div class="creator-code-row"><code id="creatorVerificationCode">Seu código ainda não foi gerado</code><button id="creatorGenerateButton" class="button button-outline small" type="button">Gerar código</button><button id="creatorCopyButton" class="button button-outline small hidden" type="button">Copiar</button></div>
-          <form id="creatorVerificationForm" class="creator-verification-form hidden">
-            <label for="creatorChannelUrl">Link do canal do YouTube</label><input id="creatorChannelUrl" name="channelUrl" type="url" maxlength="240" placeholder="https://www.youtube.com/@seucanal" required>
-            <button id="creatorVerifyButton" class="button button-light" type="submit">Verificar descrição do canal</button>
-          </form>
-          <p id="creatorVerificationFeedback" class="form-feedback" role="status"></p>
-          <small>O selo só é liberado quando o servidor encontra seu código na página pública do canal. O código não pode ser reutilizado por outro perfil.</small>
-        </section>
+
         <section class="account-feature-panel team-message-panel">
           <div class="account-feature-heading"><div><div class="eyebrow">SUPORTE EOUSER-BR</div><h3>Mensagem para a equipe</h3><p>Envie uma dúvida, sugestão ou relato diretamente para a equipe da região.</p></div></div>
           <form id="teamMessageForm" class="team-message-form">
