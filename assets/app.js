@@ -149,7 +149,7 @@
     return '<span class="cc-player-tags">' + tags.map(tag => {
       const color = tagColorPalette[String(tag.color || "").toLowerCase()] ? String(tag.color).toLowerCase() : "mint";
       const color2 = tagColorPalette[String(tag.color2 || "").toLowerCase()] ? String(tag.color2).toLowerCase() : null;
-      return '<span class="cc-player-tag' + (color2 ? ' dual' : '') + '"' + tagStyleAttribute(color, color2) + '>[' + esc(tag.name || "TAG") + ']</span>';
+      return '<span class="cc-player-tag' + (color2 ? ' dual' : '') + '"' + tagStyleAttribute(color, color2) + '>' + esc(tag.name || "TAG") + '</span>';
     }).join("") + '</span>';
   };
   // Keep the verified position as the graphic badge, never as literal text.
@@ -403,11 +403,14 @@
     if (sort === "level") players.sort((a,b)=>b.level-a.level);
     if (sort === "name") players.sort((a,b)=>String(a.displayName).localeCompare(String(b.displayName),"pt-BR"));
     if (sort === "rank") players.sort((a,b)=>a.position-b.position);
+    const playerName = p => rankTag(p.position, rankingData.length) +
+      renderCcTagPills(p.tags) + '<span class="ranking-player-name">' + esc(p.displayName) +
+      '</span>' + renderVerifiedLabel(p.verified);
     $("rankingPodium").innerHTML = rankingData.slice(0,3).map(p =>
-      '<button type="button" class="ranking-podium-card" data-ranking-profile="'+esc(p.friendCode)+'">'+rankTag(p.position,rankingData.length)+' <b>'+esc(p.displayName)+'</b><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></button>'
+      '<button type="button" class="ranking-podium-card" data-ranking-profile="'+esc(p.friendCode)+'"><span class="ranking-name-line">'+playerName(p)+'</span><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></button>'
     ).join("");
     list.innerHTML = players.map(p =>
-      '<button type="button" class="ranking-row" data-ranking-profile="'+esc(p.friendCode)+'"><span class="ranking-position">'+esc(p.position)+'</span><span class="ranking-player"><b>'+rankTag(p.position,rankingData.length)+' '+esc(p.displayName)+'</b><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></span><span>›</span></button>'
+      '<button type="button" class="ranking-row" data-ranking-profile="'+esc(p.friendCode)+'"><span class="ranking-position">'+esc(p.position)+'</span><span class="ranking-player"><span class="ranking-name-line">'+playerName(p)+'</span><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></span><span>›</span></button>'
     ).join("") || '<div class="empty-state">Ainda não há jogadores ou nenhum resultado para essa busca.</div>';
   }
   async function loadRanking() {
