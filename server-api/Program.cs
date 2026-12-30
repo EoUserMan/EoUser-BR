@@ -363,8 +363,10 @@ app.MapGet("/account/creator-verification", async (HttpContext context) =>
     return Results.Ok(new
     {
         verified = profile?.Verified == true,
+        creator = profile?.Creator == true,
         code = verification?.Code,
         status = verification?.Status ?? "not_started",
+        channelConfirmed = verification?.Status is "awaiting_review" or "approved" or "verified",
         channelUrl = verification?.ChannelUrl,
         createdAt = verification?.CreatedAt,
         lastCheckedAt = verification?.LastCheckedAt,
@@ -372,22 +374,29 @@ app.MapGet("/account/creator-verification", async (HttpContext context) =>
     });
 });
 
-app.MapPost("/account/creator-verification/start", async (HttpContext context) =>
+app.MapPost("/account/creator-verification/start", async (HttpContext context, CreatorVerificationStartInput input) =>
 {
     var identity = await ResolveSiteIdentityAsync(GetBearer(context));
     if (identity is null) return Results.Unauthorized();
 
     var profile = await store.FindProfileAsync(identity.FriendCode);
-    if (profile?.Verified == true)
-        return Results.Conflict(new { error = "Este perfil já está verificado." });
+    if (profile?.Creator == true)
+        return Results.Conflict(new { error = "Este perfil já foi aprovado como Criador de Conteúdo." });
+
+    if (!TryBuildYoutubeAboutUrl(input.ChannelUrl, out var channelUrl, out _))
+        return Results.BadRequest(new { error = "Informe o link HTTPS do canal do YouTube, por exemplo https://www.youtube.com/@seucanal." });
 
     var verification = await store.CreateCreatorVerificationAsync(identity.FriendCode);
+    if (verification.Status is "awaiting_review" or "approved")
+        return Results.Conflict(new { error = "Sua solicitação já está aguardando ou já recebeu análise da equipe." });
+
+    await store.UpdateCreatorVerificationAsync(identity.FriendCode, channelUrl, verification.Status);
     return Results.Ok(new
     {
         code = verification.Code,
         status = verification.Status,
         createdAt = verification.CreatedAt,
-        message = "Código exclusivo criado. Coloque-o na descrição pública do seu canal do YouTube."
+        message = "Código exclusivo gerado. Coloque-o na descrição pública do canal e depois clique em Conferir."
     });
 });
 
@@ -397,39 +406,63 @@ app.MapPost("/account/creator-verification/submit", async (HttpContext context, 
     if (identity is null) return Results.Unauthorized();
 
     if (!TryBuildYoutubeAboutUrl(input.ChannelUrl, out var channelUrl, out var aboutUrl))
-        return Results.BadRequest(new { error = "Use o link HTTPS de um canal do YouTube (@handle, /channel/, /c/ ou /user/)." });
+        return Results.BadRequest(new { error = "Use o link HTTPS do canal do YouTube (@handle, /channel/, /c/ ou /user/)." });
+
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    if (profile?.Creator == true)
+        return Results.Ok(new { channelConfirmed = true, status = "approved", message = "Sua solicitação já foi aprovada. Você já é Criador de Conteúdo." });
 
     var verification = await store.GetCreatorVerificationAsync(identity.FriendCode);
     if (verification is null)
-        return Results.Conflict(new { error = "Gere seu código exclusivo antes de verificar o canal." });
+        return Results.Conflict(new { error = "Gere seu código exclusivo antes de conferir o canal." });
 
-    if (verification.Status == "verified")
-        return Results.Ok(new { verified = true, status = "verified", message = "Seu canal já está verificado." });
+    if (verification.Status == "awaiting_review")
+        return Results.Ok(new { channelConfirmed = true, status = "awaiting_review", message = "Canal confirmado! Sua solicitação está aguardando a análise da equipe." });
+
+    if (verification.Status == "approved")
+        return Results.Ok(new { channelConfirmed = true, status = "approved", message = "Sua solicitação já foi aprovada pela equipe." });
+
+    if (verification.Status == "rejected")
+        return Results.Conflict(new { error = "Sua solicitação anterior foi recusada. Gere um novo código para tentar novamente." });
 
     var check = await CheckYoutubeBioAsync(aboutUrl, verification.Code);
-    var nextStatus = check.Reachable
-        ? (check.Found ? "verified" : "waiting_for_code")
-        : "retry_required";
-
-    await store.UpdateCreatorVerificationAsync(identity.FriendCode, channelUrl, nextStatus);
     if (check.Reachable && check.Found)
     {
-        await store.SetProfileStatusAsync(identity.FriendCode, "verified", true);
+        var displayName = string.IsNullOrWhiteSpace(profile?.DisplayName)
+            ? identity.FriendCode.Split('#')[0]
+            : profile.DisplayName;
+        var requestResult = await store.CreateCcRequestAsync(new CcRequestInput(
+            identity.FriendCode, displayName, channelUrl,
+            "Canal do YouTube confirmado pelo código exclusivo do EoUser-BR."));
+        if (requestResult == "duplicate")
+        {
+            await store.UpdateCreatorVerificationAsync(identity.FriendCode, channelUrl, "awaiting_review");
+            return Results.Ok(new
+            {
+                channelConfirmed = true,
+                status = "awaiting_review",
+                message = "Canal confirmado! Sua solicitação já está na fila. Aguarde a análise da equipe."
+            });
+        }
+
+        await store.UpdateCreatorVerificationAsync(identity.FriendCode, channelUrl, "awaiting_review");
         return Results.Ok(new
         {
-            verified = true,
-            status = "verified",
-            message = "Código encontrado na página pública do canal. Perfil verificado!"
+            channelConfirmed = true,
+            status = "awaiting_review",
+            message = "Canal confirmado! Sua solicitação foi enviada. Agora aguarde a equipe analisar seu pedido de CC."
         });
     }
 
+    var nextStatus = check.Reachable ? "waiting_for_code" : "retry_required";
+    await store.UpdateCreatorVerificationAsync(identity.FriendCode, channelUrl, nextStatus);
     return Results.Ok(new
     {
-        verified = false,
+        channelConfirmed = false,
         status = nextStatus,
         message = check.Reachable
-            ? "Não encontrei o código na página pública do canal. Confira se ele está na descrição e tente novamente."
-            : "O YouTube não permitiu consultar a página agora. Confira se o canal está público e tente novamente."
+            ? "Não encontrei o código na descrição pública desse canal. Confira se o código está lá e tente novamente."
+            : "O YouTube não permitiu consultar a página agora. Confira o link e tente novamente."
     });
 });
 
@@ -979,6 +1012,7 @@ internal sealed record TicketExchangeInput(string Ticket);
 internal sealed record AccountProfileInput(string? DisplayName);
 internal sealed record AccountRoomCodeInput(string? RoomCode);
 internal sealed record TermsAcceptanceInput(string? Version);
+internal sealed record CreatorVerificationStartInput(string? ChannelUrl);
 internal sealed record CreatorVerificationSubmitInput(string? ChannelUrl);
 internal sealed record TeamMessageInput(string? Subject, string? Message);
 internal sealed record SignedMatchInput(string FriendCode, string MatchId, string GameCode, long Timestamp, string Signature);
@@ -1642,6 +1676,17 @@ internal sealed class SiteStore
                 if (string.IsNullOrWhiteSpace(profile.DisplayName)) profile.DisplayName = item.DisplayName;
                 await WriteListAsync(_profilesPath, profiles);
             }
+
+            var verifications = await ReadListAsync<CreatorVerificationRequest>(_creatorVerificationsPath);
+            var latestVerification = verifications
+                .Where(entry => string.Equals(entry.FriendCode, item.FriendCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(entry => entry.CreatedAt)
+                .FirstOrDefault();
+            if (latestVerification is not null && latestVerification.Status == "awaiting_review")
+            {
+                latestVerification.Status = approve ? "approved" : "rejected";
+                await WriteListAsync(_creatorVerificationsPath, verifications);
+            }
             return true;
         }
         finally { _gate.Release(); }
@@ -1748,7 +1793,7 @@ internal sealed class SiteStore
             item.ChannelUrl = channelUrl;
             item.Status = status;
             item.LastCheckedAt = DateTimeOffset.UtcNow;
-            if (status == "verified") item.VerifiedAt = DateTimeOffset.UtcNow;
+            if (status == "verified" || status == "awaiting_review" || status == "approved") item.VerifiedAt = item.VerifiedAt ?? DateTimeOffset.UtcNow;
             await WriteListAsync(_creatorVerificationsPath, requests);
             return true;
         }
