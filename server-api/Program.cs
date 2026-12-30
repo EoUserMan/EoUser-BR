@@ -383,6 +383,23 @@ app.MapGet("/account", async (HttpContext context) =>
     });
 });
 
+app.MapPost("/account/verified-color", async (HttpContext context, VerifiedColorInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var color = (input.Color ?? "").Trim().ToLowerInvariant();
+    if (!VerifiedBadgeColors.All.Contains(color))
+        return Results.BadRequest(new { error = "Escolha uma cor válida para o selo." });
+    var isOwner = string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase);
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    if (!isOwner && profile?.Verified != true)
+        return Results.Conflict(new { error = "Somente contas verificadas podem personalizar o selo." });
+    await store.SetVerifiedColorAsync(identity.FriendCode, color, isOwner);
+    cachedPublicRoomsJson = null;
+    cachedPublicRoomsAt = DateTimeOffset.MinValue;
+    return Results.Ok(new { ok = true, verifiedColor = color });
+});
+
 app.MapGet("/account/matches", async (HttpContext context) =>
 {
     var identity = await ResolveSiteIdentityAsync(GetBearer(context));
