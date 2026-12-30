@@ -11,6 +11,7 @@ using System.Net.Http.Json;
 const string defaultOwnerFriendCode = "closesense#5474";
 const string empostorBaseUrl = "http://127.0.0.1:22023/";
 var ownerFriendCode = Environment.GetEnvironmentVariable("EOUSER_OWNER_FC") ?? defaultOwnerFriendCode;
+const string termsVersion = "2026-12-29-v1";
 var dataDirectory = Environment.GetEnvironmentVariable("EOUSER_DATA_DIR") ?? "/var/lib/eouser-br-site-api";
 var siteOrigin = Environment.GetEnvironmentVariable("EOUSER_SITE_ORIGIN") ?? "https://eouserman.github.io";
 var supabaseUrl = Environment.GetEnvironmentVariable("EOUSER_SUPABASE_URL") ?? "https://esbykzqgrdfpivanbzui.supabase.co";
@@ -304,8 +305,22 @@ app.MapGet("/account", async (HttpContext context) =>
         lastCodeReward = stats.RecentCodeRewards.OrderByDescending(reward => reward.AwardedAt).FirstOrDefault(),
         recentCodeRewards = stats.RecentCodeRewards.OrderByDescending(reward => reward.AwardedAt).Take(5).ToArray(),
         codeCategoryChances = CustomRoomCodes.Chances,
-        activeRoomCode = await store.GetAssignedRoomCodeAsync(identity.FriendCode)
+        activeRoomCode = await store.GetAssignedRoomCodeAsync(identity.FriendCode),
+        termsAccepted = string.Equals(stats.AcceptedTermsVersion, termsVersion, StringComparison.Ordinal),
+        termsVersion,
+        termsAcceptedAt = stats.TermsAcceptedAt
     });
+});
+
+app.MapPost("/account/accept-terms", async (HttpContext context, TermsAcceptanceInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!string.Equals((input.Version ?? "").Trim(), termsVersion, StringComparison.Ordinal))
+        return Results.Conflict(new { error = "Os termos foram atualizados. Recarregue a página e leia a versão atual." });
+
+    var acceptedAt = await store.AcceptTermsAsync(identity.FriendCode, termsVersion);
+    return Results.Ok(new { ok = true, termsAccepted = true, termsVersion, termsAcceptedAt = acceptedAt });
 });
 
 app.MapPost("/account/profile", async (HttpContext context, AccountProfileInput input) =>
@@ -349,9 +364,11 @@ app.MapGet("/profiles/{friendCode}", async (string friendCode) =>
 
     var isOwner = string.Equals(friendCode.Trim(), ownerFriendCode, StringComparison.OrdinalIgnoreCase);
     var profile = await store.FindProfileAsync(friendCode);
+    var account = await store.GetAccountAsync(friendCode);
     return Results.Ok(new
     {
         registered = isOwner || profile is not null,
+        termsAccepted = string.Equals(account.AcceptedTermsVersion, termsVersion, StringComparison.Ordinal),
         friendCode = profile?.FriendCode ?? friendCode,
         displayName = isOwner ? (string.IsNullOrWhiteSpace(profile?.DisplayName) ? "EoUser" : profile.DisplayName) : (profile?.DisplayName ?? ""),
         verified = isOwner || profile?.Verified == true,
@@ -763,6 +780,7 @@ internal sealed record TicketInput(string Token, string FriendCode, long Expires
 internal sealed record TicketExchangeInput(string Ticket);
 internal sealed record AccountProfileInput(string? DisplayName);
 internal sealed record AccountRoomCodeInput(string? RoomCode);
+internal sealed record TermsAcceptanceInput(string? Version);
 internal sealed record SignedMatchInput(string FriendCode, string MatchId, string GameCode, long Timestamp, string Signature);
 internal sealed record SignedCodeCollectionInput(string FriendCode, string Code, long Timestamp, string Signature);
 internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
@@ -937,6 +955,8 @@ internal sealed class SiteAccount
     public List<MatchCodeReward> RecentCodeRewards { get; set; } = new();
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastPlayedAt { get; set; }
+    public string? AcceptedTermsVersion { get; set; }
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
 }
 
 internal sealed class SiteProfile
@@ -1057,6 +1077,28 @@ internal sealed class SiteStore
                 await WriteListAsync(_accountsPath, accounts);
             }
             return account;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<DateTimeOffset> AcceptTermsAsync(string friendCode, string version)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var accounts = await ReadListAsync<SiteAccount>(_accountsPath);
+            var account = accounts.FirstOrDefault(a =>
+                string.Equals(a.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase));
+            if (account is null)
+            {
+                account = new SiteAccount { FriendCode = friendCode, DisplayName = friendCode.Split('#')[0] };
+                accounts.Add(account);
+            }
+
+            account.AcceptedTermsVersion = version;
+            account.TermsAcceptedAt = DateTimeOffset.UtcNow;
+            await WriteListAsync(_accountsPath, accounts);
+            return account.TermsAcceptedAt.Value;
         }
         finally { _gate.Release(); }
     }

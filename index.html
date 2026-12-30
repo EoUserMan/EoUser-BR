@@ -7,7 +7,7 @@
   <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
   <title>EoUser-BR — Região oficial</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=3.5">
+  <link rel="stylesheet" href="assets/style.css?v=3.9">
 </head>
 <body>
   <header class="site-header">
@@ -304,7 +304,41 @@
 
   <footer class="site-footer"><div class="section-wrap footer-inner"><a class="brand" href="#inicio"><span class="brand-mark">EO</span><span><b>EoUser-BR</b><small>BRASILIAN COMMUNITY PROJECT</small></span></a><span>© <span id="year"></span> EoUser-BR. Projeto independente da comunidade, não afiliado à Innersloth.</span><a href="#inicio">Voltar ao topo ↑</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="termsGate" class="terms-gate hidden" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
+    <div class="terms-dialog">
+      <div class="eyebrow">PRIMEIRO ACESSO OBRIGATÓRIO</div>
+      <h2 id="termsTitle">Termos de Uso e Convivência</h2>
+      <p class="terms-intro">Antes de entrar em qualquer partida da região, leia as regras da comunidade e confirme sua aceitação.</p>
+      <div class="terms-scroll" tabindex="0">
+        <h3>1. Sobre o EoUser-BR</h3>
+        <p>O EoUser-BR é um projeto independente feito pela comunidade. Não é oficial, não é mantido e não é endossado pela Innersloth. Among Us e suas marcas pertencem aos respectivos titulares.</p>
+        <h3>2. Respeito entre jogadores</h3>
+        <p>Trate todos com respeito. Não são permitidos assédio, perseguição, ameaças, discriminação, discurso de ódio, humilhação ou ataques pessoais. Divergências devem ser resolvidas sem ofensas.</p>
+        <h3>3. Partidas justas e segurança do servidor</h3>
+        <p>Não use trapaças, exploits, automações ou modificações proibidas pela região para obter vantagem injusta, atrapalhar partidas, explorar falhas de propósito ou prejudicar o servidor. Não tente invadir, derrubar ou contornar os sistemas da região.</p>
+        <h3>4. Spam, golpes e divulgação</h3>
+        <p>Não envie spam, floods, golpes, links maliciosos ou divulgações repetidas sem autorização. Não tente enganar jogadores para obter contas, códigos ou informações.</p>
+        <h3>5. Identidade, nomes e etiquetas</h3>
+        <p>Não se passe por Admin, CC, moderador ou outro jogador. Não abuse de tags, selos ou permissões para confundir a comunidade. As etiquetas e verificações podem ser removidas quando usadas de forma enganosa.</p>
+        <h3>6. Privacidade e proteção dos jogadores</h3>
+        <p>Não publique dados pessoais seus ou de outras pessoas, como endereço, telefone, senhas, localização ou conversas privadas sem autorização. Use um nome público apropriado e não compartilhe links ou arquivos suspeitos.</p>
+        <h3>7. Moderação e penalidades</h3>
+        <p>A equipe poderá orientar, remover mensagens, aplicar restrições, expulsar de salas ou suspender o acesso à região. A medida depende da gravidade e da repetição da conduta; infrações graves podem resultar em suspensão sem aviso prévio. Não tente contornar uma punição usando outra conta.</p>
+        <h3>8. Dados usados para este aceite</h3>
+        <p>Para controlar o acesso, o EoUser-BR registra o Friend Code associado à conta, a versão destes termos aceita e a data e hora da aceitação. O nome e as etiquetas do perfil podem aparecer nas áreas públicas do portal e da região. Não use informações pessoais no seu nome de exibição.</p>
+        <h3>9. Disponibilidade e atualizações</h3>
+        <p>O projeto pode receber atualizações, mudanças ou interrupções. Quando uma nova versão dos termos for publicada, poderá ser necessário lê-la e aceitá-la novamente antes de voltar às partidas.</p>
+        <h3>10. Sua escolha</h3>
+        <p>Ao marcar a caixa e selecionar “Aceitar termos”, você confirma que leu e concorda em seguir estas regras. Se não concordar, não aceite; o acesso às partidas EoUser-BR permanecerá bloqueado.</p>
+        <p class="terms-version">Versão dos termos: 2026-12-29-v1</p>
+      </div>
+      <label class="terms-check"><input id="termsConsent" type="checkbox"> Li e aceito os Termos de Uso e Convivência do EoUser-BR.</label>
+      <p id="termsFeedback" class="form-feedback" role="status" aria-live="polite"></p>
+      <button id="acceptTermsButton" class="button button-light full" type="button" disabled>Aceitar termos e continuar</button>
+      <p class="terms-footnote">O aceite fica vinculado ao seu Friend Code para que você não precise repetir esta etapa enquanto esta versão estiver em vigor.</p>
+    </div>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-  <script src="assets/app.js?v=3.8" defer></script>
+  <script src="assets/app.js?v=3.9" defer></script>
 </body>
 </html>

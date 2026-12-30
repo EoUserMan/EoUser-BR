@@ -2,6 +2,7 @@
   "use strict";
   const API = "https://eouser-br.duckdns.org:20991/siteapi";
   const OWNER_FC = "closesense#5474";
+  const TERMS_VERSION = "2026-12-29-v1";
   const $ = (id) => document.getElementById(id);
   let toastTimer = 0;
   const tokenKey = "eouserbr_admin_token";
@@ -38,6 +39,23 @@
     const accessToken = data.session?.access_token || "";
     if (!accessToken) throw new Error("Sua sessão não está ativa. Digite /site novamente no jogo.");
     return accessToken;
+  }
+  function setTermsGateVisible(show) {
+    const gate = $("termsGate");
+    if (!gate) return;
+    gate.classList.toggle("hidden", !show);
+    document.body.classList.toggle("terms-required", show);
+  }
+  function syncTermsGate(account) {
+    const accepted = account?.termsAccepted === true && account?.termsVersion === TERMS_VERSION;
+    setTermsGateVisible(!accepted);
+    if (!accepted) {
+      const checkbox = $("termsConsent");
+      const button = $("acceptTermsButton");
+      if (checkbox) checkbox.checked = false;
+      if (button) button.disabled = true;
+      setFeedback("termsFeedback", "A aceitação desta versão é necessária para liberar as partidas.");
+    }
   }
   const setFeedback = (id, message, error = false) => {
     const el = $(id); if (!el) return;
@@ -245,6 +263,7 @@
     if (!disconnected || !panel) return;
 
     if (!getIdentityInfo()) {
+      setTermsGateVisible(false);
       disconnected.classList.remove("hidden");
       panel.classList.add("hidden");
       return;
@@ -252,6 +271,7 @@
 
     try {
       const account = await accountRequest("/account");
+      syncTermsGate(account);
       disconnected.classList.add("hidden");
       panel.classList.remove("hidden");
       $("accountDisplayName").textContent = account.displayName || "Jogador";
@@ -477,11 +497,35 @@
 
   $("accountLogout")?.addEventListener("click", async () => {
     try { await supabaseClient?.auth.signOut(); } catch { }
+    setTermsGateVisible(false);
     localStorage.removeItem(identityInfoKey);
     $("accountPanel")?.classList.add("hidden");
     $("accountDisconnected")?.classList.remove("hidden");
     $("accountDisconnected").innerHTML = '<b>Conta desconectada</b><p>Digite /site em uma sala da região EoUser-BR para entrar novamente.</p>';
     toast("Conta desconectada deste navegador.");
+  });
+
+  $("termsConsent")?.addEventListener("change", () => {
+    const button = $("acceptTermsButton");
+    if (button) button.disabled = !$("termsConsent").checked;
+  });
+  $("acceptTermsButton")?.addEventListener("click", async () => {
+    const button = $("acceptTermsButton");
+    if (!$("termsConsent")?.checked) return;
+    button.disabled = true;
+    setFeedback("termsFeedback", "Registrando sua aceitação…");
+    try {
+      const result = await accountRequest("/account/accept-terms", {
+        method: "POST", body: JSON.stringify({ version: TERMS_VERSION })
+      });
+      syncTermsGate({ termsAccepted: result.termsAccepted, termsVersion: result.termsVersion });
+      setFeedback("termsFeedback", "Aceitação registrada. Você já pode voltar para a região.");
+      toast("Termos aceitos. Acesso liberado!");
+      await loadAccount();
+    } catch (e) {
+      setFeedback("termsFeedback", e.message, true);
+      button.disabled = !$("termsConsent").checked;
+    }
   });
 
   function showAdminDashboard(show) {
@@ -726,6 +770,8 @@
         const savedIdentity = { ...identity, friendCode: binding.friendCode || identity.friendCode };
         delete savedIdentity.identityToken;
         localStorage.setItem(identityInfoKey, JSON.stringify(savedIdentity));
+        const termsStatus = await accountRequest("/account");
+        syncTermsGate(termsStatus);
         syncRoleNavigation();
         url.searchParams.delete("t");
         history.replaceState(null, "", url.pathname + url.hash);
