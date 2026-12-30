@@ -135,13 +135,15 @@
   const tagPaletteColor = (name) => tagColorPalette[String(name || "").toLowerCase()] || tagColorPalette.mint;
   const tagStyleAttribute = (color, color2) => {
     const a = tagPaletteColor(color), b = color2 && color2 !== "null" ? tagPaletteColor(color2) : a;
-    return ' style="--tag-bg-a:' + a.bg + ';--tag-bg-b:' + b.bg + ';--tag-fg:' + a.fg + ';--tag-border:' + b.border + '"';
+    return ' style="--tag-bg-a:' + a.bg + ';--tag-bg-b:' + b.bg + ';--tag-fg:' + a.fg + ';--tag-text-a:' + a.fg + ';--tag-text-b:' + b.fg + ';--tag-border:' + b.border + '"';
   };
   const applyTagStyle = (element, color, color2) => {
     const a = tagPaletteColor(color), b = color2 && color2 !== "null" ? tagPaletteColor(color2) : a;
     element.style.setProperty("--tag-bg-a", a.bg);
     element.style.setProperty("--tag-bg-b", b.bg);
     element.style.setProperty("--tag-fg", a.fg);
+    element.style.setProperty("--tag-text-a", a.fg);
+    element.style.setProperty("--tag-text-b", b.fg);
     element.style.setProperty("--tag-border", b.border);
   };
   const renderCcTagPills = (tags) => {
