@@ -223,11 +223,6 @@
     try { await navigator.clipboard.writeText(btn.dataset.copy); toast("Copiado: " + btn.dataset.copy); }
     catch { toast("Não foi possível copiar automaticamente."); }
   });
-  $("menuToggle")?.addEventListener("click", () => {
-    const nav = $("mainNav"); const open = nav.classList.toggle("open");
-    $("menuToggle").setAttribute("aria-expanded", String(open));
-  });
-  document.querySelectorAll("#mainNav a").forEach(a => a.addEventListener("click", () => $("mainNav")?.classList.remove("open")));
 
   $("ccForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
