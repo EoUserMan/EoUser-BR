@@ -122,6 +122,34 @@ app.MapPost("/internal/matches/complete", async (SignedMatchInput input) =>
     return Results.Ok(new { ok = true, reward, codeCategoryChances = CustomRoomCodes.Chances });
 });
 
+app.MapPost("/internal/matches/history", async (SignedMatchHistoryInput input) =>
+{
+    var match = input.Match;
+    if (match is null ||
+        string.IsNullOrWhiteSpace(match.MatchId) || match.MatchId.Length > 80 ||
+        string.IsNullOrWhiteSpace(match.GameCode) || match.GameCode.Length > 12 ||
+        match.Players is null || match.Players.Count is < 1 or > 20 ||
+        match.Kills is null || match.Kills.Count > 250)
+        return Results.BadRequest(new { error = "Dados do histórico de partida inválidos." });
+
+    var payload = JsonSerializer.Serialize(match, JsonSerializerOptions.Web);
+    var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
+    var canonical = $"match-history\\n{payloadHash}\\n{input.Timestamp}";
+    if (!VerifyInternalSignature(canonical, input.Timestamp, input.Signature))
+        return Results.Unauthorized();
+
+    if (match.Players.Any(player => !FriendCode.IsValid(player.FriendCode)))
+        return Results.BadRequest(new { error = "Friend Code inválido no histórico da partida." });
+
+    match.GameCode = match.GameCode.Trim().ToUpperInvariant();
+    match.XpEarned = 20;
+    match.EndedAt = match.EndedAt < match.StartedAt ? match.StartedAt : match.EndedAt;
+    match.DurationSeconds = (int)Math.Clamp((match.EndedAt - match.StartedAt).TotalSeconds, 0, 86400);
+
+    var stored = await store.RecordMatchHistoryAsync(match);
+    return Results.Ok(new { ok = true, stored, xpEarned = match.XpEarned });
+});
+
 app.MapPost("/internal/codes/collect", async (SignedCodeCollectionInput input) =>
 {
     var friendCode = (input.FriendCode ?? "").Trim();
@@ -349,6 +377,20 @@ app.MapGet("/account", async (HttpContext context) =>
         termsAccepted = string.Equals(stats.AcceptedTermsVersion, termsVersion, StringComparison.Ordinal),
         termsVersion,
         termsAcceptedAt = stats.TermsAcceptedAt
+    });
+});
+
+app.MapGet("/account/matches", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+
+    var matches = await store.GetMatchHistoryAsync(identity.FriendCode, 100);
+    return Results.Ok(new
+    {
+        friendCode = identity.FriendCode,
+        total = matches.Count,
+        matches
     });
 });
 
@@ -1026,6 +1068,21 @@ internal sealed record CreatorVerificationStartInput(string? ChannelUrl);
 internal sealed record CreatorVerificationSubmitInput(string? ChannelUrl);
 internal sealed record TeamMessageInput(string? Subject, string? Message);
 internal sealed record SignedMatchInput(string FriendCode, string MatchId, string GameCode, long Timestamp, string Signature);
+internal sealed record SignedMatchHistoryInput(MatchHistoryEntry? Match, long Timestamp, string Signature);
+internal sealed class MatchHistoryEntry
+{
+    public MatchHistoryEntry() { }
+    public string MatchId { get; set; } = "";
+    public string GameCode { get; set; } = "";
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset EndedAt { get; set; }
+    public int DurationSeconds { get; set; }
+    public int XpEarned { get; set; } = 20;
+    public List<MatchHistoryPlayer> Players { get; set; } = new();
+    public List<MatchHistoryKill> Kills { get; set; } = new();
+}
+internal sealed record MatchHistoryPlayer(string FriendCode, string DisplayName, string Role, bool? IsAliveAtEnd);
+internal sealed record MatchHistoryKill(string KillerFriendCode, string KillerName, string VictimFriendCode, string VictimName, DateTimeOffset At);
 internal sealed record SignedCodeCollectionInput(string FriendCode, string Code, long Timestamp, string Signature);
 internal sealed record AdminLoginInput(string? IdentityToken, string? Password);
 internal sealed record RoomCodeInput(string FriendCode, string RoomCode);
@@ -1284,6 +1341,7 @@ internal sealed class SiteStore
     private readonly string _creatorVerificationsPath;
     private readonly string _teamMessagesPath;
     private readonly string _ccAuditPath;
+    private readonly string _matchHistoryPath;
     private readonly string _ownerFriendCode;
     private readonly JsonSerializerOptions _json;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -1297,6 +1355,7 @@ internal sealed class SiteStore
         _creatorVerificationsPath = Path.Combine(directory, "creator-verifications.json");
         _teamMessagesPath = Path.Combine(directory, "team-messages.json");
         _ccAuditPath = Path.Combine(directory, "cc-audit.json");
+        _matchHistoryPath = Path.Combine(directory, "match-history.json");
         _ownerFriendCode = ownerFriendCode;
         _json = json;
     }
@@ -1429,6 +1488,45 @@ internal sealed class SiteStore
 
             await WriteListAsync(_accountsPath, accounts);
             return reward;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<bool> RecordMatchHistoryAsync(MatchHistoryEntry match)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var history = await ReadListAsync<MatchHistoryEntry>(_matchHistoryPath);
+            if (history.Any(item => string.Equals(item.MatchId, match.MatchId, StringComparison.Ordinal)))
+                return false;
+
+            match.XpEarned = 20;
+            match.DurationSeconds = (int)Math.Clamp((match.EndedAt - match.StartedAt).TotalSeconds, 0, 86400);
+            match.Players ??= new List<MatchHistoryPlayer>();
+            match.Kills ??= new List<MatchHistoryKill>();
+            history.Add(match);
+            if (history.Count > 5000)
+                history = history.OrderByDescending(item => item.EndedAt).Take(5000).ToList();
+
+            await WriteListAsync(_matchHistoryPath, history);
+            return true;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<List<MatchHistoryEntry>> GetMatchHistoryAsync(string friendCode, int limit)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var history = await ReadListAsync<MatchHistoryEntry>(_matchHistoryPath);
+            return history
+                .Where(match => (match.Players ?? new List<MatchHistoryPlayer>())
+                    .Any(player => string.Equals(player.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(match => match.EndedAt)
+                .Take(Math.Clamp(limit, 1, 100))
+                .ToList();
         }
         finally { _gate.Release(); }
     }
