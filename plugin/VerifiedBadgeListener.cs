@@ -168,19 +168,53 @@ public sealed class VerifiedBadgeListener : IEventListener
             .Select(tag => new
             {
                 Name = SanitizeTagName(tag.Name),
-                Color = TagColorHex(tag.Color)
+                Color = TagColorHex(tag.Color),
+                Color2 = string.IsNullOrWhiteSpace(tag.Color2) ? null : TagColorHex(tag.Color2)
             })
             .Where(tag => !string.IsNullOrWhiteSpace(tag.Name))
             .GroupBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .Take(Math.Max(0, 2 - labels.Count))
-            .Select(tag => $"<color={tag.Color}>[{tag.Name}]</color>");
+            .Select(tag => RenderTag(tag.Name, tag.Color, tag.Color2));
 
         labels.AddRange(customLabels);
         if (labels.Count == 0)
             return string.Empty;
 
         return TagStartMarker + string.Join(" ", labels) + TagEndMarker + " ";
+    }
+
+    private static string RenderTag(string name, string color, string? color2)
+    {
+        var text = $"[{name}]";
+        if (string.IsNullOrWhiteSpace(color2))
+            return $"<color={color}>{text}</color>";
+
+        var result = new StringBuilder();
+        for (int i = 0; i < text.Length; i++)
+        {
+            float t = text.Length <= 1 ? 0f : (float)i / (text.Length - 1);
+            result.Append("<color=")
+                .Append(InterpolateHex(color, color2, t))
+                .Append(">")
+                .Append(text[i])
+                .Append("</color>");
+        }
+        return result.ToString();
+    }
+
+    private static string InterpolateHex(string first, string second, float amount)
+    {
+        int r1 = Convert.ToInt32(first.Substring(1, 2), 16);
+        int g1 = Convert.ToInt32(first.Substring(3, 2), 16);
+        int b1 = Convert.ToInt32(first.Substring(5, 2), 16);
+        int r2 = Convert.ToInt32(second.Substring(1, 2), 16);
+        int g2 = Convert.ToInt32(second.Substring(3, 2), 16);
+        int b2 = Convert.ToInt32(second.Substring(5, 2), 16);
+        int r = (int)Math.Round(r1 + (r2 - r1) * amount);
+        int g = (int)Math.Round(g1 + (g2 - g1) * amount);
+        int b = (int)Math.Round(b1 + (b2 - b1) * amount);
+        return $"#{r:X2}{g:X2}{b:X2}";
     }
 
     private static string TagColorHex(string? color) => color?.Trim().ToLowerInvariant() switch
