@@ -59,10 +59,10 @@ internal sealed class BadgeOverlay : MonoBehaviour
                 bool darkCheck = raw.Contains(DarkCheckMarker, StringComparison.Ordinal);
                 bool whiteCheck = raw.Contains(WhiteCheckMarker, StringComparison.Ordinal);
                 bool hasDecorationMarker =
-                    raw.Contains("\\u2060", StringComparison.Ordinal) ||
-                    raw.Contains("\\u2061", StringComparison.Ordinal) ||
-                    raw.Contains("\\u2062", StringComparison.Ordinal) ||
-                    raw.Contains("\\u2065", StringComparison.Ordinal) ||
+                    raw.Contains("\u2060", StringComparison.Ordinal) ||
+                    raw.Contains("\u2061", StringComparison.Ordinal) ||
+                    raw.Contains("\u2062", StringComparison.Ordinal) ||
+                    raw.Contains("\u2065", StringComparison.Ordinal) ||
                     darkCheck || whiteCheck;
                 if (!hasDecorationMarker)
                     continue;
@@ -71,12 +71,12 @@ internal sealed class BadgeOverlay : MonoBehaviour
                 // Older builds only removed U+2063/U+2064, leaving U+2060/U+2061
                 // around tags and U+2062/U+2065 around the verified glyph as tofu squares.
                 string clean = raw
-                    .Replace("\\u2060", "")
-                    .Replace("\\u2061", "")
-                    .Replace("\\u2062", "")
-                    .Replace("\\u2063", "")
-                    .Replace("\\u2064", "")
-                    .Replace("\\u2065", "");
+                    .Replace("\u2060", "")
+                    .Replace("\u2061", "")
+                    .Replace("\u2062", "")
+                    .Replace("\u2063", "")
+                    .Replace("\u2064", "")
+                    .Replace("\u2065", "");
 
                 int id = label.GetInstanceID();
                 _seen.Add(id);
