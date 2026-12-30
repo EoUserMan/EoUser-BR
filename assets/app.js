@@ -799,7 +799,7 @@
     button.disabled = true;
     try {
       const color = $("ccVerifiedColor").value;
-      await accountRequest("/cc/verified-color", { method:"POST", body:JSON.stringify({ color }) });
+      await accountRequest("/account/verified-color", { method:"POST", body:JSON.stringify({ color }) });
       $("ccVerifiedColorFeedback").textContent = "Cor do selo atualizada.";
       await Promise.all([loadCcPanel(), loadAccount(), loadRanking(), loadRooms()]);
       toast("Cor do seu verificado atualizada.");
