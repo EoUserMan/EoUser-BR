@@ -626,6 +626,15 @@
       $("accountDisplayName").textContent = account.displayName || "Jogador";
       $("accountDisplayTags").innerHTML = renderCcTagPills(account.tags);
       $("accountDisplayVerified").innerHTML = renderVerifiedLabel(account.verified, account.verifiedColor);
+      const accountVerifiedColorCard = $("accountVerifiedColorCard");
+      if (accountVerifiedColorCard) {
+        accountVerifiedColorCard.classList.toggle("hidden", !account.verified);
+        if (account.verified) {
+          const currentVerifiedColor = tagColorPalette[String(account.verifiedColor || "gray").toLowerCase()] ? String(account.verifiedColor || "gray").toLowerCase() : "gray";
+          $("accountVerifiedColor").innerHTML = verifiedColorOptions(currentVerifiedColor);
+          $("accountVerifiedBadgePreview").innerHTML = renderVerifiedLabel(true, currentVerifiedColor);
+        }
+      }
       $("accountFriendCode").textContent = account.friendCode || "";
       $("accountMatches").textContent = account.matchesPlayed ?? 0;
       const collected = new Set((account.collectedCodes || []).map(code => String(code).toUpperCase()));
@@ -854,6 +863,24 @@
         toast("Tag removida.");
       } catch (e) { toast(e.message); }
     }
+  });
+
+  $("accountVerifiedColor")?.addEventListener("change", () => {
+    $("accountVerifiedBadgePreview").innerHTML = renderVerifiedLabel(true, $("accountVerifiedColor").value);
+  });
+  $("accountVerifiedColorForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const color = $("accountVerifiedColor").value;
+      await accountRequest("/account/verified-color", { method:"POST", body:JSON.stringify({ color }) });
+      $("accountVerifiedColorFeedback").textContent = "Cor do selo atualizada.";
+      await Promise.all([loadAccount(), loadRanking(), loadRooms()]);
+      toast("Cor do seu verificado atualizada.");
+    } catch (e) {
+      $("accountVerifiedColorFeedback").textContent = e.message;
+    } finally { button.disabled = false; }
   });
 
   $("accountProfileForm")?.addEventListener("submit", async event => {
