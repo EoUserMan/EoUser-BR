@@ -115,11 +115,12 @@
     return data;
   }
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-  const badge = (kind, color = "white") => {
+  const badge = (kind, color = "gray") => {
     if (kind !== "verified") return '<span class="creator-mark">CC</span>';
-    const allowed = ["white","black","red","blue","green","yellow","purple","pink","cyan","orange"];
-    const safeColor = allowed.includes(String(color).toLowerCase()) ? String(color).toLowerCase() : "white";
-    return '<span class="verified-badge badge-' + safeColor + '" title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8"/></svg></span>';
+    const safeColor = tagColorPalette[String(color || "").toLowerCase()] ? String(color).toLowerCase() : "gray";
+    const palette = tagPaletteColor(safeColor);
+    const style = ' style="--verified-bg:' + palette.bg + ';--verified-fg:' + palette.fg + ';--verified-border:' + palette.border + '"';
+    return '<span class="verified-badge badge-' + safeColor + '"' + style + ' title="Verificado"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2"/><path class="badge-check" d="m7.2 12.3 3.1 3.1 6.7-6.8"/></svg></span>';
   };
   const tagColorPalette = {
     mint:{bg:"#153124",fg:"#9af0c2",border:"#47745c"}, white:{bg:"#20262c",fg:"#f1f4f7",border:"#66717c"},
@@ -133,6 +134,15 @@
     coral:{bg:"#3a211f",fg:"#ffb1a6",border:"#87504a"}, sky:{bg:"#172f43",fg:"#a8ddff",border:"#426b87"}
   };
   const tagPaletteColor = (name) => tagColorPalette[String(name || "").toLowerCase()] || tagColorPalette.mint;
+  const verifiedColorLabels = {
+    gray:"Cinza", mint:"Verde menta", white:"Branco", red:"Vermelho", blue:"Azul",
+    purple:"Roxo", yellow:"Amarelo", orange:"Laranja", pink:"Rosa", cyan:"Ciano",
+    lime:"Lima", teal:"Verde azulado", indigo:"Índigo", magenta:"Magenta",
+    gold:"Dourado", black:"Preto", coral:"Coral", sky:"Azul céu"
+  };
+  const verifiedColorOptions = (selected) => Object.entries(verifiedColorLabels).map(([value,label]) =>
+    '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + (value === "gray" ? " (padrão)" : "") + '</option>'
+  ).join("");
   const tagStyleAttribute = (color, color2) => {
     const a = tagPaletteColor(color), b = color2 && color2 !== "null" ? tagPaletteColor(color2) : a;
     return ' style="--tag-bg-a:' + a.bg + ';--tag-bg-b:' + b.bg + ';--tag-fg:' + a.fg + ';--tag-text-a:' + a.fg + ';--tag-text-b:' + b.fg + ';--tag-border:' + b.border + '"';
@@ -155,7 +165,7 @@
     }).join("") + '</span>';
   };
   // Keep the verified position as the graphic badge, never as literal text.
-  const renderVerifiedLabel = (verified) => verified ? badge("verified", "blue") : "";
+  const renderVerifiedLabel = (verified, color) => verified ? badge("verified", color || "gray") : "";
   const fcValid = (fc) => /^[^#\s]{1,32}#\d{4,8}$/i.test(String(fc || "").trim());
   async function accountRequest(path, options = {}) {
     const identityToken = await getSupabaseAccessToken();
@@ -205,7 +215,7 @@
             : player;
           const name = esc(item.displayName || item.name || "Jogador");
           const creatorMark = item.creator ? '<span class="room-cc-creator">[CC]</span>' : '';
-          const verifiedMark = renderVerifiedLabel(item.verified);
+          const verifiedMark = renderVerifiedLabel(item.verified, item.verifiedColor);
           return '<span class="room-cc-person">' + creatorMark + renderCcTagPills(item.tags) + '<b>' + name + '</b>' + verifiedMark + '</span>';
         }).join('') + '</div>'
       : '';
@@ -407,7 +417,7 @@
     if (sort === "rank") players.sort((a,b)=>a.position-b.position);
     const playerName = p => rankTag(p.position, rankingData.length) +
       renderCcTagPills(p.tags) + '<span class="ranking-player-name">' + esc(p.displayName) +
-      '</span>' + renderVerifiedLabel(p.verified);
+      '</span>' + renderVerifiedLabel(p.verified, p.verifiedColor);
     $("rankingPodium").innerHTML = rankingData.slice(0,3).map(p =>
       '<button type="button" class="ranking-podium-card" data-ranking-profile="'+esc(p.friendCode)+'"><span class="ranking-name-line">'+playerName(p)+'</span><small>Nível '+esc(p.level)+' · '+esc(p.matchesPlayed)+' partidas</small></button>'
     ).join("");
@@ -452,7 +462,7 @@
     try {
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
-      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + renderVerifiedLabel(p.verified) + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div><div class="profile-stats"><span><b>' + esc(p.matchesPlayed ?? 0) + '</b> partidas</span><span><b>' + esc(p.level ?? 1) + '</b> nível</span><span><b>—</b> derrotas</span><span><b>—</b> vitórias</span></div>';
+      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + renderVerifiedLabel(p.verified, p.verifiedColor) + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div><div class="profile-stats"><span><b>' + esc(p.matchesPlayed ?? 0) + '</b> partidas</span><span><b>' + esc(p.level ?? 1) + '</b> nível</span><span><b>—</b> derrotas</span><span><b>—</b> vitórias</span></div>';
     } catch (e) { box.textContent = e.message; }
   });
 
@@ -615,7 +625,7 @@
       window.dispatchEvent(new CustomEvent("eouser:account-loaded", { detail: account }));
       $("accountDisplayName").textContent = account.displayName || "Jogador";
       $("accountDisplayTags").innerHTML = renderCcTagPills(account.tags);
-      $("accountDisplayVerified").innerHTML = renderVerifiedLabel(account.verified);
+      $("accountDisplayVerified").innerHTML = renderVerifiedLabel(account.verified, account.verifiedColor);
       $("accountFriendCode").textContent = account.friendCode || "";
       $("accountMatches").textContent = account.matchesPlayed ?? 0;
       const collected = new Set((account.collectedCodes || []).map(code => String(code).toUpperCase()));
@@ -709,6 +719,15 @@
       $("ccManagedCount").textContent = managed.length;
       $("ccPlayerCount").textContent = new Set(managed.map(item => item.friendCode)).size;
       $("ccHistoryCount").textContent = history.length;
+      const verifiedColorCard = $("ccVerifiedColorCard");
+      if (verifiedColorCard) {
+        verifiedColorCard.classList.toggle("hidden", !data.verified);
+        if (data.verified) {
+          const currentColor = tagColorPalette[String(data.verifiedColor || "gray").toLowerCase()] ? String(data.verifiedColor || "gray").toLowerCase() : "gray";
+          $("ccVerifiedColor").innerHTML = verifiedColorOptions(currentColor);
+          $("ccVerifiedBadgePreview").innerHTML = renderVerifiedLabel(true, currentColor);
+        }
+      }
       $("ccManagedTags").innerHTML = managed.length ? managed.map(item => {
         const color = tagColorPalette[String(item.color || "").toLowerCase()] ? String(item.color).toLowerCase() : "mint";
         const color2 = tagColorPalette[String(item.color2 || "").toLowerCase()] ? String(item.color2).toLowerCase() : "null";
@@ -735,7 +754,7 @@
       const data = await accountRequest("/cc/players?q=" + encodeURIComponent(query));
       const players = Array.isArray(data) ? data : [];
       results.innerHTML = players.length ? players.map(player =>
-        '<div class="cc-player-result"><div><b>' + esc(player.displayName || player.friendCode) + '</b><p>' + esc(player.friendCode) + ' · ' + (player.verified ? "Verificado" : "Sem verificação") + (player.creator ? " · CC" : "") + '</p>' + renderCcTagPills(player.tags) + '</div><button class="button button-outline small" type="button" data-cc-use-fc="' + esc(player.friendCode) + '">Selecionar jogador</button></div>'
+        '<div class="cc-player-result"><div><b>' + esc(player.displayName || player.friendCode) + renderVerifiedLabel(player.verified, player.verifiedColor) + '</b><p>' + esc(player.friendCode) + ' · ' + (player.verified ? "Verificado" : "Sem verificação") + (player.creator ? " · CC" : "") + '</p>' + renderCcTagPills(player.tags) + '</div><button class="button button-outline small" type="button" data-cc-use-fc="' + esc(player.friendCode) + '">Selecionar jogador</button></div>'
       ).join("") : '<div class="empty-state">Nenhum jogador encontrado. Confira o Friend Code.</div>';
     } catch (e) { results.innerHTML = '<div class="empty-state">' + esc(e.message) + '</div>'; }
   });
@@ -762,6 +781,23 @@
   $("ccTagColor")?.addEventListener("change", updateCcTagPreview);
   $("ccTagColor2")?.addEventListener("change", updateCcTagPreview);
   $("ccTagCancel")?.addEventListener("click", resetCcTagForm);
+  $("ccVerifiedColor")?.addEventListener("change", () => {
+    $("ccVerifiedBadgePreview").innerHTML = renderVerifiedLabel(true, $("ccVerifiedColor").value);
+  });
+  $("ccVerifiedColorForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const color = $("ccVerifiedColor").value;
+      await accountRequest("/cc/verified-color", { method:"POST", body:JSON.stringify({ color }) });
+      $("ccVerifiedColorFeedback").textContent = "Cor do selo atualizada.";
+      await Promise.all([loadCcPanel(), loadAccount(), loadRanking(), loadRooms()]);
+      toast("Cor do seu verificado atualizada.");
+    } catch (e) {
+      $("ccVerifiedColorFeedback").textContent = e.message;
+    } finally { button.disabled = false; }
+  });
   $("ccTagForm")?.addEventListener("submit", async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -922,7 +958,7 @@
       if (tab === "profiles") {
         const data = await adminRequest("/admin/profiles");
         const items = Array.isArray(data) ? data : data.profiles || [];
-        $("adminProfiles").innerHTML = items.length ? items.map(p => '<div class="admin-row"><div><b>' + esc(p.displayName || p.friendCode) + '</b><p>' + esc(p.friendCode) + ' · ' + (p.verified ? "Verificado" : "Não verificado") + ' · ' + (p.creator ? "CC" : "Sem CC") + '</p></div><span class="status-pill ' + (p.role === "owner" ? "" : "muted") + '">' + esc(p.role || "jogador") + '</span></div>').join("") : '<div class="empty-state">Nenhum perfil cadastrado.</div>';
+        $("adminProfiles").innerHTML = items.length ? items.map(p => '<div class="admin-row"><div><b>' + esc(p.displayName || p.friendCode) + '</b><p>' + esc(p.friendCode) + ' · ' + (p.verified ? "Verificado" : "Não verificado") + ' · ' + (p.creator ? "CC" : "Sem CC") + '</p></div><div class="admin-row-actions"><span class="status-pill ' + (p.role === "owner" ? "" : "muted") + '">' + esc(p.role || "jogador") + '</span>' + (p.verified ? '<select class="verified-color-admin-select" data-admin-verified-color>' + verifiedColorOptions(tagColorPalette[String(p.verifiedColor || "gray").toLowerCase()] ? String(p.verifiedColor || "gray").toLowerCase() : "gray") + '</select><button type="button" class="button button-outline small" data-admin-save-verified-color="' + esc(p.friendCode) + '">Salvar cor</button>' : '') + '</div></div>').join("") : '<div class="empty-state">Nenhum perfil cadastrado.</div>';
       }
       if (tab === "games") {
         const data = await adminRequest("/admin/games");
@@ -994,6 +1030,23 @@
         await loadAdminTab("games"); toast("Privacidade atualizada.");
       }
     } catch (e) { toast(e.message); }
+  });
+  $("adminProfiles")?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-admin-save-verified-color]");
+    if (!button) return;
+    const row = button.closest(".admin-row");
+    const select = row?.querySelector("[data-admin-verified-color]");
+    if (!select) return;
+    button.disabled = true;
+    try {
+      await adminRequest("/admin/profiles/verified-color", "POST", {
+        friendCode:button.dataset.adminSaveVerifiedColor,
+        color:select.value
+      });
+      await loadAdminTab("profiles");
+      toast("Cor do selo atualizada.");
+    } catch (e) { toast(e.message); }
+    finally { button.disabled = false; }
   });
   $("profileAdminForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
