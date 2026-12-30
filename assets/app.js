@@ -457,6 +457,141 @@
   });
 
 
+
+  let matchHistoryData = [];
+  let matchHistoryLoading = false;
+  let activeAccountView = "overview";
+
+  function formatMatchDuration(seconds) {
+    const total = Math.max(0, Number(seconds) || 0);
+    const minutes = Math.floor(total / 60);
+    const remaining = total % 60;
+    return minutes + ":" + String(remaining).padStart(2, "0");
+  }
+
+  function formatMatchDate(value) {
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime())
+      ? date.toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })
+      : "Data não informada";
+  }
+
+  function setAccountView(view) {
+    activeAccountView = view === "matches" ? "matches" : "overview";
+    const matchesView = activeAccountView === "matches";
+    $("accountOverviewView")?.classList.toggle("hidden", matchesView);
+    $("accountMatchesView")?.classList.toggle("hidden", !matchesView);
+    document.querySelectorAll("[data-account-view]").forEach(button => {
+      const selected = button.dataset.accountView === activeAccountView;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-selected", selected ? "true" : "false");
+    });
+    if (matchesView) loadMatchHistory();
+  }
+
+  function renderMatchHistoryList() {
+    const list = $("matchHistoryList");
+    if (!list) return;
+    if (!matchHistoryData.length) {
+      list.innerHTML = '<div class="empty-state">Nenhuma partida detalhada foi registrada para sua conta ainda. As partidas concluídas daqui em diante aparecerão aqui.</div>';
+      return;
+    }
+
+    const friendCode = getIdentityInfo()?.friendCode || "";
+    list.innerHTML = matchHistoryData.map((match, index) => {
+      const players = Array.isArray(match.players) ? match.players : [];
+      const me = players.find(player => String(player.friendCode || "").toLowerCase() === String(friendCode).toLowerCase());
+      const role = me?.role || "Participante";
+      const xp = Number(match.xpEarned ?? 20);
+      return '<button type="button" class="match-history-card" data-match-open="' + index + '">' +
+        '<span class="match-history-card-main"><b class="match-history-card-title">Sala ' + esc(match.gameCode || "—") + '</b>' +
+        '<span class="match-history-card-meta">' + esc(formatMatchDate(match.endedAt)) + ' · ' +
+        esc(formatMatchDuration(match.durationSeconds)) + ' · ' + esc(players.length) + ' jogadores</span></span>' +
+        '<span class="match-history-card-side"><b class="match-history-xp">+' + esc(xp) + ' XP</b>' +
+        '<span class="match-history-role">' + esc(role) + '</span></span><span aria-hidden="true">›</span></button>';
+    }).join("");
+  }
+
+  function renderMatchDetails(match) {
+    const box = $("matchHistoryDetails");
+    if (!box) return;
+    const friendCode = getIdentityInfo()?.friendCode || "";
+    const players = Array.isArray(match.players) ? match.players : [];
+    const kills = Array.isArray(match.kills) ? match.kills : [];
+    const me = players.find(player => String(player.friendCode || "").toLowerCase() === String(friendCode).toLowerCase());
+    const role = me?.role || "Participante";
+    const ownKills = kills.filter(kill => String(kill.killerFriendCode || "").toLowerCase() === String(friendCode).toLowerCase()).length;
+    const ownDeaths = kills.filter(kill => String(kill.victimFriendCode || "").toLowerCase() === String(friendCode).toLowerCase()).length;
+    const roleClass = value => String(value || "").toLowerCase().includes("impostor") ? "match-role-impostor" : "match-role-crew";
+    const playerRows = players.map(player => {
+      const state = player.isAliveAtEnd === true ? "Sobreviveu" : player.isAliveAtEnd === false ? "Foi eliminado" : "Estado não informado";
+      return '<div class="match-player-row"><span><b>' + esc(player.displayName || "Jogador") + '</b>' +
+        (String(player.friendCode || "").toLowerCase() === String(friendCode).toLowerCase() ? ' <small>(Você)</small>' : '') +
+        '<br><small>' + esc(state) + '</small></span><span class="match-history-role ' + roleClass(player.role) + '">' + esc(player.role || "Papel não informado") + '</span></div>';
+    }).join("");
+    const killRows = kills.length ? kills.slice().sort((a,b)=>new Date(a.at||0)-new Date(b.at||0)).map(kill =>
+      '<div class="match-kill-row"><span><b>' + esc(kill.killerName || "Jogador") + '</b> eliminou <b>' +
+      esc(kill.victimName || "Jogador") + '</b></span><small>' + esc(kill.at ? new Date(kill.at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "") + '</small></div>'
+    ).join("") : '<div class="match-empty-detail">Nenhuma eliminação foi registrada nesta partida.</div>';
+
+    box.innerHTML =
+      '<div class="match-details-heading"><div><div class="eyebrow">DETALHES DA PARTIDA</div><h4>Sala ' + esc(match.gameCode || "—") +
+      '</h4><p>' + esc(formatMatchDate(match.startedAt)) + ' até ' + esc(formatMatchDate(match.endedAt)) +
+      ' · Código ' + esc(String(match.matchId || "").slice(0,8)) + '</p></div><button type="button" class="button button-outline small" data-match-back>← Voltar</button></div>' +
+      '<div class="match-detail-grid">' +
+        '<div class="match-detail-stat"><b>+' + esc(match.xpEarned ?? 20) + '</b><span>XP ganho</span></div>' +
+        '<div class="match-detail-stat"><b>' + esc(role) + '</b><span>Seu papel</span></div>' +
+        '<div class="match-detail-stat"><b>' + esc(ownKills) + '</b><span>Eliminações</span></div>' +
+        '<div class="match-detail-stat"><b>' + esc(ownDeaths) + '</b><span>Vezes eliminado</span></div>' +
+      '</div>' +
+      '<div class="match-detail-section"><h5>Jogadores e funções</h5><div class="match-player-list">' +
+      (playerRows || '<div class="match-empty-detail">Lista de jogadores indisponível.</div>') + '</div></div>' +
+      '<div class="match-detail-section"><h5>Quem eliminou quem</h5><div class="match-kill-list">' + killRows + '</div></div>' +
+      '<p class="match-outcome-note">Partida concluída. O evento disponível no servidor registra papéis e eliminações, mas não informa com segurança a condição final de vitória; por isso, ela não é presumida.</p>';
+    box.classList.remove("hidden");
+  }
+
+  async function loadMatchHistory(force = false) {
+    const list = $("matchHistoryList");
+    if (!list || matchHistoryLoading) return;
+    if (matchHistoryData.length && !force) {
+      renderMatchHistoryList();
+      return;
+    }
+    matchHistoryLoading = true;
+    list.innerHTML = '<div class="empty-state">Carregando suas partidas…</div>';
+    try {
+      const data = await accountRequest("/account/matches");
+      matchHistoryData = Array.isArray(data?.matches) ? data.matches : [];
+      renderMatchHistoryList();
+      $("matchHistoryDetails")?.classList.add("hidden");
+    } catch (e) {
+      list.innerHTML = '<div class="empty-state">' + esc(e.message) + ' <button type="button" id="matchHistoryRetry">Tentar novamente</button></div>';
+    } finally {
+      matchHistoryLoading = false;
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const tab = event.target.closest("[data-account-view]");
+    if (tab) {
+      setAccountView(tab.dataset.accountView);
+      return;
+    }
+    const open = event.target.closest("[data-match-open]");
+    if (open) {
+      const index = Number(open.dataset.matchOpen);
+      if (Number.isInteger(index) && matchHistoryData[index]) renderMatchDetails(matchHistoryData[index]);
+      return;
+    }
+    if (event.target.closest("[data-match-back]")) {
+      $("matchHistoryDetails")?.classList.add("hidden");
+      return;
+    }
+    if (event.target.closest("#matchHistoryRetry")) loadMatchHistory(true);
+  });
+  $("matchHistoryRefresh")?.addEventListener("click", () => loadMatchHistory(true));
+
   let accountLoadPromise = null;
   async function loadAccount() {
     if (accountLoadPromise) return accountLoadPromise;
