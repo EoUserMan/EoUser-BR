@@ -379,6 +379,11 @@ input:focus,textarea:focus,select:focus{
 .room-cc-person{flex-wrap:wrap}
 
 
+
+.verified-label{display:inline-flex;align-items:center;color:#a8d4ff;font-size:10px;font-weight:850;white-space:nowrap;letter-spacing:.1px}
+.profile-name .cc-player-tags,.room-cc-person .cc-player-tags,#accountDisplayTags .cc-player-tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0}
+.profile-name,.account-name-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.account-name-line h3{margin:8px 0 3px}
 /* CC tags: expanded palette, optional two-color gradient, and inline player names */
 .cc-tag-preview,.cc-player-tag{background:linear-gradient(110deg,var(--tag-bg-a,#153124),var(--tag-bg-b,#153124));color:var(--tag-fg,#9af0c2);border-color:var(--tag-border,#47745c)}
 .cc-player-tag{margin:0;white-space:nowrap}
