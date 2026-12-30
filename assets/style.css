@@ -536,3 +536,41 @@ input:focus,textarea:focus,select:focus{
   header.site-header nav#mainNav a::before{content:none!important;display:none!important}
   header.site-header nav#mainNav a .bottom-nav-icon{display:block!important;font-size:23px;line-height:1}
 }
+
+
+/* Main navigation is outside the filtered header so fixed positioning uses the viewport */
+#mainNav{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  position:sticky;top:0;z-index:30;padding:10px 16px;
+  background:rgba(8,18,16,.96);border-bottom:1px solid #263b34;
+  backdrop-filter:blur(16px)
+}
+#mainNav a{
+  display:flex;align-items:center;gap:8px;padding:9px 16px;
+  border:1px solid transparent;border-radius:10px;color:#c4d0cb;
+  font-size:13px;font-weight:800;white-space:nowrap
+}
+#mainNav a.active{background:#25d9bd;border-color:#25d9bd;color:#06251f;box-shadow:none}
+#mainNav a .bottom-nav-icon{font-size:19px;line-height:1}
+#mainNav .hidden{display:none!important}
+@media(max-width:820px){
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))!important}
+  #mainNav{
+    display:flex!important;position:fixed!important;top:auto!important;bottom:0!important;
+    left:0!important;right:0!important;width:100%!important;height:calc(74px + env(safe-area-inset-bottom))!important;
+    z-index:10000!important;margin:0!important;padding:5px 8px calc(5px + env(safe-area-inset-bottom))!important;
+    flex-direction:row!important;align-items:stretch!important;justify-content:space-around!important;
+    gap:5px!important;overflow:visible!important;background:rgba(10,18,17,.99)!important;
+    border-top:1px solid #29443b!important;border-bottom:0!important;backdrop-filter:blur(18px)
+  }
+  #mainNav a{
+    display:flex!important;flex:1 1 25%!important;width:auto!important;min-width:0!important;
+    flex-direction:column!important;align-items:center!important;justify-content:center!important;
+    gap:4px!important;padding:5px 2px!important;border:1px solid transparent!important;
+    border-radius:9px!important;color:#d4ded9!important;font-size:10px!important;font-weight:850!important;
+    line-height:1.1!important;text-align:center!important;white-space:normal!important
+  }
+  #mainNav a.active{background:#25d9bd!important;border-color:#25d9bd!important;color:#06251f!important}
+  #mainNav .bottom-nav-icon{display:block!important;font-size:23px!important;line-height:1}
+  #mainNav a.hidden{display:none!important}
+}
