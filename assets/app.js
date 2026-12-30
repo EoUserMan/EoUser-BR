@@ -17,27 +17,60 @@
     try { return JSON.parse(localStorage.getItem(identityInfoKey) || "null"); }
     catch { return null; }
   };
+  let supabaseSessionRead = null;
+  let supabaseSessionInit = null;
+
+  async function readSupabaseSession() {
+    if (!supabaseClient) throw new Error("Cliente Supabase indisponível.");
+    if (supabaseSessionRead) return supabaseSessionRead;
+
+    supabaseSessionRead = (async () => {
+      let result = await supabaseClient.auth.getSession();
+      // A sessão pode ser atualizada por outra aba enquanto o token está sendo renovado.
+      // Releia uma vez em vez de tratar esse conflito transitório como perda definitiva da conta.
+      if (result.error && /refresh result discarded|session state changed mid-flight/i.test(result.error.message || "")) {
+        await new Promise(resolve => setTimeout(resolve, 180));
+        result = await supabaseClient.auth.getSession();
+      }
+      if (result.error) throw result.error;
+      return result.data.session || null;
+    })();
+
+    try {
+      return await supabaseSessionRead;
+    } finally {
+      supabaseSessionRead = null;
+    }
+  }
+
   async function ensureSupabaseSession() {
     if (!supabaseClient) throw new Error("Não foi possível carregar o cliente Supabase. Atualize a página e tente novamente.");
-    let { data, error } = await supabaseClient.auth.getSession();
-    if (error) throw error;
-    let session = data.session;
-    if (!session) {
-      const result = await supabaseClient.auth.signInAnonymously();
-      if (result.error) {
-        throw new Error("O Supabase não aceitou a sessão anônima. Ative Auth > Providers > Anonymous no projeto e tente novamente. " + result.error.message);
+    if (supabaseSessionInit) return supabaseSessionInit;
+
+    supabaseSessionInit = (async () => {
+      let session = await readSupabaseSession();
+      if (!session) {
+        const result = await supabaseClient.auth.signInAnonymously();
+        if (result.error) {
+          throw new Error("O Supabase não aceitou a sessão anônima. Ative Auth > Providers > Anonymous no projeto e tente novamente. " + result.error.message);
+        }
+        session = result.data.session;
       }
-      session = result.data.session;
+      if (!session?.access_token) throw new Error("O Supabase não retornou uma sessão válida.");
+      return session;
+    })();
+
+    try {
+      return await supabaseSessionInit;
+    } finally {
+      supabaseSessionInit = null;
     }
-    if (!session?.access_token) throw new Error("O Supabase não retornou uma sessão válida.");
-    return session;
   }
+
   async function getSupabaseAccessToken() {
-    if (!supabaseClient) throw new Error("Cliente Supabase indisponível.");
-    const { data, error } = await supabaseClient.auth.getSession();
-    if (error) throw error;
-    const accessToken = data.session?.access_token || "";
-    if (!accessToken) throw new Error("Sua sessão não está ativa. Digite /site novamente no jogo.");
+    const session = await readSupabaseSession();
+    const accessToken = session?.access_token || "";
+    if (!accessToken) throw new Error("Sua sessão do site não está ativa. Entre novamente pelo comando /site no jogo para reconectar sua conta.");
     return accessToken;
   }
   function setTermsGateVisible(show) {
@@ -419,7 +452,10 @@
   });
 
 
+  let accountLoadPromise = null;
   async function loadAccount() {
+    if (accountLoadPromise) return accountLoadPromise;
+    accountLoadPromise = (async () => {
     const disconnected = $("accountDisconnected");
     const panel = $("accountPanel");
     if (!disconnected || !panel) return;
@@ -480,6 +516,12 @@
       disconnected.classList.remove("hidden");
       disconnected.innerHTML = '<b>Não foi possível carregar sua conta</b><p>' + esc(e.message) +
         '</p><p>Digite /site novamente no jogo para gerar um novo link de acesso.</p>';
+    }
+    })();
+    try {
+      return await accountLoadPromise;
+    } finally {
+      accountLoadPromise = null;
     }
   }
 
@@ -933,6 +975,7 @@
           method:"POST", body:JSON.stringify({ ticket })
         });
         const session = await ensureSupabaseSession();
+        supabaseClient.functions.setAuth(session.access_token);
         const { data: binding, error: bindingError } = await supabaseClient.functions.invoke(
           "bind-eouser-identity",
           { body: { identityToken: identity.identityToken } }
