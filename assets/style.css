@@ -671,6 +671,7 @@ input:focus,textarea:focus,select:focus{
   background-image:linear-gradient(90deg,var(--tag-text-a,#9af0c2) 0%,var(--tag-text-b,#ffe19b) 100%);
   -webkit-background-clip:text;
   background-clip:text;
+  -webkit-text-fill-color:transparent;
 }
 .cc-player-tags{display:inline-flex;align-items:center;gap:5px;margin:0;flex-wrap:wrap}
 .ranking-name-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
