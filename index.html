@@ -7,7 +7,7 @@
   <meta name="description" content="EoUser-BR — região brasileira da comunidade Among Us. Salas, perfis, verificação e criadores de conteúdo.">
   <title>EoUser-BR — Região oficial</title>
   <link rel="icon" href="assets/site-icon.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=4.6">
+  <link rel="stylesheet" href="assets/style.css?v=4.7">
 </head>
 <body>
   <header class="site-header">
@@ -166,6 +166,11 @@
           </div>
           <button class="button button-outline small" id="accountLogout" type="button">Desconectar</button>
         </div>
+        <div class="account-view-tabs" role="tablist" aria-label="Abas da conta">
+          <button type="button" class="account-view-tab active" data-account-view="overview" role="tab" aria-selected="true">Visão geral</button>
+          <button type="button" class="account-view-tab" data-account-view="matches" role="tab" aria-selected="false">Minhas Partidas</button>
+        </div>
+        <div id="accountOverviewView">
         <div class="account-stats">
           <article class="account-stat"><b id="accountMatches">0</b><span>PARTIDAS JOGADAS</span></article>
           <article class="account-stat"><b id="accountCodeCount">0 / 30</b><span>CÓDIGOS COLETADOS</span></article>
@@ -199,6 +204,15 @@
           <span class="status-pill muted">30 CÓDIGOS</span>
         </div>
         <div id="accountCodeCollection" class="account-code-grid"><div class="empty-state">Carregando coleção…</div></div>
+        </div>
+        <div id="accountMatchesView" class="account-matches-view hidden" role="tabpanel">
+          <div class="account-section-heading">
+            <div><div class="eyebrow">HISTÓRICO DE JOGO</div><h3>Minhas Partidas</h3><p>Abra uma partida para conferir seu papel, XP, eliminações e participantes.</p></div>
+            <button type="button" class="button button-outline small" id="matchHistoryRefresh">↻ Atualizar</button>
+          </div>
+          <div id="matchHistoryList" class="match-history-list"><div class="empty-state">Suas partidas concluídas aparecerão aqui.</div></div>
+          <div id="matchHistoryDetails" class="match-history-details hidden"></div>
+        </div>
       </div>
     </section>
 
@@ -392,7 +406,7 @@
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-  <script src="assets/app.js?v=3.15" defer></script>
+  <script src="assets/app.js?v=3.16" defer></script>
   <script src="assets/community.js?v=1.1" defer></script>
 </body>
 </html>
