@@ -54,17 +54,27 @@ app.MapGet("/health", () => Results.Ok(new { ok = true, service = "eouser-br-sit
 app.MapGet("/ranking", async () =>
 {
     var accounts = await store.GetLeaderboardAsync(100);
-    var players = accounts.Select((account, index) => new
+    var profiles = await store.GetProfilesAsync();
+    var players = accounts.Select((account, index) =>
     {
-        position = index + 1,
-        rankTag = accounts.Count >= 2 && index < 3 ? $"T {index + 1}" : null,
-        friendCode = account.FriendCode,
-        displayName = string.IsNullOrWhiteSpace(account.DisplayName)
-            ? account.FriendCode.Split('#')[0]
-            : account.DisplayName,
-        matchesPlayed = account.MatchesPlayed,
-        level = LevelForMatches(account.MatchesPlayed),
-        lastPlayedAt = account.LastPlayedAt
+        var profile = profiles.FirstOrDefault(item =>
+            string.Equals(item.FriendCode, account.FriendCode, StringComparison.OrdinalIgnoreCase));
+        return new
+        {
+            position = index + 1,
+            rankTag = accounts.Count >= 2 && index < 3 ? $"T {index + 1}" : null,
+            friendCode = account.FriendCode,
+            displayName = string.IsNullOrWhiteSpace(account.DisplayName)
+                ? account.FriendCode.Split('#')[0]
+                : account.DisplayName,
+            matchesPlayed = account.MatchesPlayed,
+            level = LevelForMatches(account.MatchesPlayed),
+            verified = profile?.Verified == true ||
+                string.Equals(account.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase),
+            tags = profile?.Tags?.Select(tag => new CcPublicTag(tag.Name, tag.Color, tag.Color2)).ToArray()
+                ?? Array.Empty<CcPublicTag>(),
+            lastPlayedAt = account.LastPlayedAt
+        };
     }).ToArray();
 
     return Results.Ok(new
