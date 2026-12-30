@@ -31,7 +31,12 @@
       if (!token) throw new Error("Entre no Admin Panel primeiro.");
       headers.set("Authorization", "Bearer " + token);
     }
-    const response = await fetch(API + path, { ...options, headers, cache: "no-store" });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let response;
+    try { response = await fetch(API + path, { ...options, headers, cache: "no-store", signal: controller.signal }); }
+    catch (error) { if (error.name === "AbortError") throw new Error("A API demorou mais de 15 segundos para responder."); throw new Error("Não foi possível conectar à API do EoUser-BR."); }
+    finally { clearTimeout(timeout); }
     const raw = await response.text();
     let data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw }; }
@@ -98,7 +103,7 @@
       const position = Number(player.position);
       const current = String(player.friendCode || "").toLowerCase() === myFc;
       const rankTag = position <= 3 ? '<span class="ranking-tag">[ T ' + position + ' ]</span>' : "";
-      return '<article class="ranking-row ' + (current ? "current-player" : "") + '">' +
+      return '<article class="ranking-row ranking-player-clickable ' + (current ? "current-player" : "") + '" data-ranking-profile="' + esc(player.friendCode) + '" role="button" tabindex="0" aria-label="Ver perfil de ' + esc(player.displayName || "Jogador") + '">' +
         '<span class="ranking-position">#' + esc(position) + '</span>' +
         '<div><div class="ranking-player-name">' + rankTag + ' ' + esc(player.displayName || "Jogador") + (current ? ' <small>VOCÊ</small>' : '') + '</div>' +
         '<div class="ranking-player-meta">' + esc(player.friendCode) + (player.lastPlayedAt ? ' · Última partida: ' + esc(dateLabel(player.lastPlayedAt)) : '') + '</div></div>' +
@@ -291,11 +296,42 @@
   ["rankingSearch","rankingFilter","rankingSort"].forEach(id => {
     $(id)?.addEventListener(id === "rankingSearch" ? "input" : "change", () => renderRankingRows());
   });
+  function openRankingProfile(friendCode) {
+    const player = rankingPlayers.find(item => String(item.friendCode).toLowerCase() === String(friendCode).toLowerCase());
+    if (!player) return;
+    let panel = $("rankingProfilePanel");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "rankingProfilePanel";
+      panel.className = "form-card ranking-profile-panel";
+      panel.setAttribute("aria-live", "polite");
+      $("ranking")?.appendChild(panel);
+    }
+    panel.innerHTML = '<div class="account-feature-heading"><div><div class="eyebrow">PERFIL DO JOGADOR</div><h3>' + esc(player.displayName || "Jogador") + '</h3><p>' + esc(player.friendCode) + '</p></div><button class="button button-outline small" type="button" data-ranking-profile-close>Fechar</button></div>' +
+      '<div class="cc-dashboard-stats"><article class="admin-stat"><b>' + esc(player.matchesPlayed ?? 0) + '</b><span>PARTIDAS NO EoUSER-BR</span></article><article class="admin-stat"><b>' + esc(player.level ?? 1) + '</b><span>NÍVEL</span></article><article class="admin-stat"><b>—</b><span>DERROTAS NO EoUSER-BR</span></article><article class="admin-stat"><b>—</b><span>VITÓRIAS NO EoUSER-BR</span></article></div><p class="small-muted">Vitórias e derrotas ainda não são registradas pelo servidor; por isso não exibimos números inventados.</p>';
+    panel.classList.remove("hidden");
+    panel.scrollIntoView({behavior:"smooth",block:"center"});
+  }
   $("rankingList")?.addEventListener("click", async event => {
-    const button = event.target.closest("[data-ranking-copy]");
-    if (!button) return;
-    try { await navigator.clipboard.writeText(button.dataset.rankingCopy); toast("Friend Code copiado."); }
-    catch { toast("Não foi possível copiar. Friend Code: " + button.dataset.rankingCopy); }
+    const copy = event.target.closest("[data-ranking-copy]");
+    if (copy) {
+      event.stopPropagation();
+      try { await navigator.clipboard.writeText(copy.dataset.rankingCopy); toast("Friend Code copiado."); }
+      catch { toast("Não foi possível copiar. Friend Code: " + copy.dataset.rankingCopy); }
+      return;
+    }
+    if (event.target.closest("[data-ranking-profile-close]")) {
+      $("rankingProfilePanel")?.classList.add("hidden");
+      return;
+    }
+    const row = event.target.closest("[data-ranking-profile]");
+    if (row) openRankingProfile(row.dataset.rankingProfile);
+  });
+  $("rankingList")?.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-ranking-profile]")) {
+      event.preventDefault();
+      openRankingProfile(event.target.dataset.rankingProfile);
+    }
   });
 
   $("adminDashboard")?.addEventListener("click", async event => {
