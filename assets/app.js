@@ -413,7 +413,7 @@
     try {
       await accountRequest("/cc/tags", { method:"POST", body:JSON.stringify(body) });
       resetCcTagForm();
-      await loadCcPanel();
+      await Promise.all([loadCcPanel(), loadAccount(), loadRooms()]);
       toast("Tag salva no perfil do jogador.");
     } catch (e) { toast(e.message); }
     finally { button.disabled = false; }
@@ -449,7 +449,7 @@
         await accountRequest("/cc/tags/delete", { method:"POST", body:JSON.stringify({
           friendCode:remove.dataset.ccDeleteFc, tagId:remove.dataset.ccDeleteId
         }) });
-        await loadCcPanel();
+        await Promise.all([loadCcPanel(), loadAccount(), loadRooms()]);
         toast("Tag removida.");
       } catch (e) { toast(e.message); }
     }
