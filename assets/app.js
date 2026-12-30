@@ -414,7 +414,7 @@
     try {
       const p = await request("/profiles/" + encodeURIComponent(fc));
       if (!p.registered) { box.innerHTML = '<div><b>Perfil ainda não registrado</b><div class="profile-fc">' + esc(fc) + '</div></div><span class="status-pill muted">SEM BADGES</span>'; return; }
-      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + renderVerifiedLabel(p.verified) + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div>';
+      box.innerHTML = '<div><div class="profile-name">' + renderCcTagPills(p.tags) + esc(p.displayName || "Jogador") + renderVerifiedLabel(p.verified) + '</div><div class="profile-fc">' + esc(p.friendCode) + '</div><div class="profile-badges">' + (p.creator ? '<span class="creator-mark">CC</span><span class="small-muted">Criador de conteúdo</span>' : "") + (p.role === "owner" ? '<span class="status-pill">Proprietário</span>' : "") + '</div></div><div>' + (p.verified ? '<span class="status-pill">Perfil verificado</span>' : '<span class="status-pill muted">Não verificado</span>') + '</div><div class="profile-stats"><span><b>' + esc(p.matchesPlayed ?? 0) + '</b> partidas</span><span><b>' + esc(p.level ?? 1) + '</b> nível</span><span><b>—</b> derrotas</span><span><b>—</b> vitórias</span></div>';
     } catch (e) { box.textContent = e.message; }
   });
 
