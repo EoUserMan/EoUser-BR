@@ -57,7 +57,7 @@ app.MapGet("/ranking", async () =>
     var players = accounts.Select((account, index) => new
     {
         position = index + 1,
-        rankTag = index < 3 ? $"T {index + 1}" : null,
+        rankTag = accounts.Count >= 2 && index < 3 ? $"T {index + 1}" : null,
         friendCode = account.FriendCode,
         displayName = string.IsNullOrWhiteSpace(account.DisplayName)
             ? account.FriendCode.Split('#')[0]
