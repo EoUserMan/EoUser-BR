@@ -429,6 +429,11 @@ app.MapPost("/cc/tags", async (HttpContext context, CcTagInput input) =>
     var actorProfile = await store.FindProfileAsync(identity.FriendCode);
     var actorName = string.IsNullOrWhiteSpace(actorProfile?.DisplayName) ? identity.FriendCode.Split('#')[0] : actorProfile.DisplayName;
     var result = await store.UpsertCcTagAsync(identity.FriendCode, actorName, target, name, color, color2, tagId);
+    if (result == "saved")
+    {
+        cachedPublicRoomsJson = null;
+        cachedPublicRoomsAt = DateTimeOffset.MinValue;
+    }
     return result switch
     {
         "forbidden" => Results.StatusCode(403),
@@ -448,6 +453,11 @@ app.MapPost("/cc/tags/delete", async (HttpContext context, CcTagDeleteInput inpu
     if (!FriendCode.IsValid(target) || string.IsNullOrWhiteSpace(tagId) || tagId.Length > 40)
         return Results.BadRequest(new { error = "Jogador ou tag inválidos." });
     var removed = await store.RemoveCcTagAsync(identity.FriendCode, target, tagId);
+    if (removed)
+    {
+        cachedPublicRoomsJson = null;
+        cachedPublicRoomsAt = DateTimeOffset.MinValue;
+    }
     return removed ? Results.Ok(new { ok = true }) : Results.NotFound(new { error = "Tag não encontrada ou não pertence a você." });
 });
 
