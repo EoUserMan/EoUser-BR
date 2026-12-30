@@ -182,6 +182,17 @@
           <p id="accountLevelHint">Cada 5 partidas concluídas aumentam seu nível. O limite é 100.</p>
           <div id="accountMilestones" class="account-milestones"></div>
         </section>
+        <section class="account-feature-panel hidden" id="accountVerifiedColorCard">
+          <div class="account-feature-heading"><div><div class="eyebrow">SELO DE VERIFICAÇÃO</div><h3>Personalizar meu verificado</h3><p>Escolha a cor de fundo do seu selo oficial. Só você e o Admin podem alterar essa configuração.</p></div></div>
+          <form id="accountVerifiedColorForm" class="cc-tag-form">
+            <label>Cor do selo
+              <select id="accountVerifiedColor" name="color"><option value="gray">Cinza (padrão)</option></select>
+            </label>
+            <div class="verified-color-preview"><span>Prévia</span><span id="accountVerifiedBadgePreview"></span></div>
+            <button class="button button-light" type="submit">Salvar cor do verificado</button>
+            <p class="form-feedback" id="accountVerifiedColorFeedback" role="status"></p>
+          </form>
+        </section>
         <form id="accountProfileForm" class="account-edit">
           <div><label for="accountDisplayNameInput">Nome de exibição no portal</label><input id="accountDisplayNameInput" name="displayName" maxlength="32" minlength="2" placeholder="Como você quer aparecer?" required></div>
           <button class="button button-light" type="submit">Salvar nome</button>
