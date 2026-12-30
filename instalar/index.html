@@ -7,6 +7,7 @@
 <meta name="description" content="Adicione a região EoUser-BR ao Among Us.">
 <title>Instalar EoUser-BR</title>
 <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css?v=4.2">
 <style>
 :root{color-scheme:dark;--bg:#090a0e;--panel:#11141b;--line:#2a303b;--text:#f5f6f8;--muted:#a0a9b7;--accent:#a78bfa;--green:#67d8a1;--max:920px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#242038 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}button{font:inherit;-webkit-tap-highlight-color:transparent}
@@ -43,8 +44,11 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
     </div>
   </section>
   <section class="install-panel" aria-labelledby="install-title">
-    <div class="panel-heading"><div><div class="eyebrow">ESCOLHA O MÉTODO</div><h2 id="install-title">Como você prefere?</h2></div><span class="step-count">ANDROID / IOS</span></div>
-    <div class="mode-switch" role="group" aria-label="Método de instalação">
+    <div class="panel-heading"><div><div class="eyebrow">ESCOLHA A PLATAFORMA</div><h2 id="install-title">Como você vai instalar?</h2></div><span class="step-count">ANDROID / WINDOWS</span></div>
+    <div class="mode-switch" role="tablist" aria-label="Plataforma">
+      <button class="mode-button active" id="androidTab" role="tab" aria-selected="true" type="button"> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10 18h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span><b>Android</b><small>Adicionar a região no celular</small></span></button>
+      <button class="mode-button" id="windowsTab" role="tab" aria-selected="false" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4v7H3v-5.5ZM12 3.7 21 2v9h-9V3.7ZM3 13h7.5v7L3 18.5V13ZM12 13h9v9l-9-1.7V13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span><b>Windows</b><small>Instalador e restauração</small></span></button>
+      <span class="unused-tab-placeholder hidden"></span>
       <button class="mode-button active" id="notifyMode" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span><b>Com notificação</b><small>Receba um aviso para voltar ao site</small></span>
@@ -54,6 +58,7 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
         <span><b>Sem notificação</b><small>Volte ao site e toque no botão</small></span>
       </button>
     </div>
+    <div class="flow" id="androidFlow">
     <div class="flow" id="notificationFlow">
       <ol class="steps">
         <li class="step"><span class="step-number">1</span><div class="step-content"><b>Permita as notificações</b><p>O navegador pedirá autorização para mostrar um aviso enquanto o Among Us estiver aberto.</p><button class="button button-outline" id="allowNotifications" type="button">Permitir notificações <span>→</span></button><p class="inline-status" id="permissionStatus" role="status">A autorização ainda não foi solicitada.</p></div></li>
@@ -69,6 +74,11 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
         <li class="step"><span class="step-number">3</span><div class="step-content"><b>Adicione a região</b><p>Toque no botão para enviar os dados da região ao Among Us.</p><button class="button button-light" id="addWithoutNotification" type="button">Adicionar no jogo <span>↗</span></button></div></li>
       </ol>
     </div>
+    </div>
+    <div class="flow hidden" id="windowsFlow"><div class="steps">
+      <div class="step"><span class="step-number">1</span><div class="step-content"><b>Instalar EoUser-BR</b><p>Baixe e execute <strong>EoUser-BR-Installer.exe</strong> no Windows para configurar a região.</p><button class="button button-light" type="button" disabled>Instalador aguardando publicação do arquivo</button></div></div>
+      <div class="step"><span class="step-number">2</span><div class="step-content"><b>Se ocorrer algum erro</b><p>Use <strong>EoUser-BR-Backup.exe</strong> para restaurar o estado anterior. Feche o Among Us antes de executar a restauração.</p><button class="button button-outline" type="button" disabled>Backup aguardando publicação do arquivo</button></div></div>
+    </div><p class="inline-status">Os dois executáveis foram recebidos, mas ainda precisam ser publicados como arquivos de download do site.</p></div>
     <div class="global-status" id="globalStatus" role="status" aria-live="polite"><span class="status-dot"></span><span>Escolha um método e siga as etapas.</span></div>
   </section>
   <section class="help-panel">
@@ -88,6 +98,7 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
   const STORAGE_KEY = "eouserbr_install_notification_at";
   const $ = id => document.getElementById(id);
   let mode = "notification";
+  let platform = "android";
   let timer = null;
   let registrationPromise = null;
   const params = new URLSearchParams({servername:SERVER_NAME,serverport:SERVER_PORT,serverip:SERVER_HOST,usedtls:"false"});
@@ -102,6 +113,17 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
     const el=$("permissionStatus");
     el.textContent=message;
     el.style.color=type==="error"?"#ff9b9f":type==="success"?"#8ee3b4":"";
+  }
+  function selectPlatform(next) {
+    platform=next;
+    const win=next==="windows";
+    $("androidTab").classList.toggle("active",!win);
+    $("windowsTab").classList.toggle("active",win);
+    $("androidTab").setAttribute("aria-selected",String(!win));
+    $("windowsTab").setAttribute("aria-selected",String(win));
+    $("androidFlow").classList.toggle("hidden",win);
+    $("windowsFlow").classList.toggle("hidden",!win);
+    setStatus(win?"Windows selecionado.":"Android selecionado.");
   }
   function selectMode(next) {
     mode=next;
@@ -180,6 +202,8 @@ h1{margin:20px 0 14px;font-size:clamp(42px,7vw,65px);line-height:1.03;letter-spa
     location.href=gameLink;
   }
 
+  $("androidTab").addEventListener("click",()=>selectPlatform("android"));
+  $("windowsTab").addEventListener("click",()=>selectPlatform("windows"));
   $("notifyMode").addEventListener("click",()=>selectMode("notification"));
   $("quietMode").addEventListener("click",()=>selectMode("quiet"));
   $("allowNotifications").addEventListener("click",allowNotifications);
