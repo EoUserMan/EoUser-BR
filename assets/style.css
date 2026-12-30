@@ -650,3 +650,30 @@ input:focus,textarea:focus,select:focus{
 .ranking-player-clickable{cursor:pointer;transition:border-color .18s ease,transform .18s ease}
 .ranking-player-clickable:hover,.ranking-player-clickable:focus-visible{border-color:var(--accent,#9af0c2);outline:none}
 .ranking-profile-panel{margin-top:22px;scroll-margin:24px}
+
+
+/* Tags de jogador: texto sem colchetes, com cor aplicada às letras. */
+.cc-player-tag{
+  display:inline;
+  padding:0;
+  margin:0;
+  border:0;
+  border-radius:0;
+  background:none;
+  color:var(--tag-text-a,var(--tag-fg,#9af0c2));
+  font-size:inherit;
+  font-weight:850;
+  letter-spacing:.1px;
+  white-space:nowrap;
+}
+.cc-player-tag.dual{
+  color:transparent;
+  background-image:linear-gradient(90deg,var(--tag-text-a,#9af0c2) 0%,var(--tag-text-b,#ffe19b) 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+}
+.cc-player-tags{display:inline-flex;align-items:center;gap:5px;margin:0;flex-wrap:wrap}
+.ranking-name-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ranking-player-name{font-weight:850}
+.ranking-name-line .verified-badge{flex:0 0 auto}
+.ranking-podium-card .ranking-name-line{justify-content:center}
