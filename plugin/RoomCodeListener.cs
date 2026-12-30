@@ -248,7 +248,7 @@ public sealed class RoomCodeListener : IEventListener
     private async Task SendMatchHistoryAsync(MatchHistoryPayload match)
     {
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var payload = JsonSerializer.Serialize(match, JsonSerializerOptions.Web);
+        var payload = JsonSerializer.Serialize(match, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
         var canonical = $"match-history\n{payloadHash}\n{timestamp}";
         var signature = Sign(canonical);
