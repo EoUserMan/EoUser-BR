@@ -183,24 +183,44 @@ app.MapGet("/rooms", async () =>
                 var featuredPlayers = new List<JsonObject>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                void AddVerified(string? fc, string? visibleName)
+                SiteProfile? FindPlayerProfile(string? fc, string? visibleName)
                 {
-                    if (string.IsNullOrWhiteSpace(fc) || !seen.Add(fc)) return;
-                    var profile = profiles.FirstOrDefault(p =>
-                        string.Equals(p.FriendCode, fc, StringComparison.OrdinalIgnoreCase));
-                    if (profile is null) return;
+                    if (!string.IsNullOrWhiteSpace(fc))
+                    {
+                        var exact = profiles.FirstOrDefault(p =>
+                            string.Equals(p.FriendCode, fc.Trim(), StringComparison.OrdinalIgnoreCase));
+                        if (exact is not null) return exact;
+                    }
+
+                    // Some public-game payloads omit Friend Codes. Fall back only when
+                    // the visible name identifies exactly one known profile.
+                    if (string.IsNullOrWhiteSpace(visibleName)) return null;
+                    var name = visibleName.Trim();
+                    var matches = profiles.Where(profile =>
+                        string.Equals(profile.DisplayName?.Trim(), name, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(profile.FriendCode.Split('#')[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
+                        .Take(2)
+                        .ToList();
+                    return matches.Count == 1 ? matches[0] : null;
+                }
+
+                void AddPlayerProfile(string? fc, string? visibleName)
+                {
+                    var profile = FindPlayerProfile(fc, visibleName);
+                    if (profile is null || !seen.Add(profile.FriendCode)) return;
                     profile.Tags ??= new List<ProfileTag>();
                     if (!profile.Verified && !profile.Creator && profile.Tags.Count == 0) return;
 
-                    var display = string.IsNullOrWhiteSpace(profile.DisplayName)
-                        ? (string.IsNullOrWhiteSpace(visibleName) ? fc.Split('#')[0] : visibleName)
-                        : profile.DisplayName;
+                    var display = string.IsNullOrWhiteSpace(visibleName)
+                        ? (string.IsNullOrWhiteSpace(profile.DisplayName) ? profile.FriendCode.Split('#')[0] : profile.DisplayName)
+                        : (string.IsNullOrWhiteSpace(profile.DisplayName) ? visibleName : profile.DisplayName);
                     var tags = new JsonArray();
                     foreach (var tag in profile.Tags)
                         tags.Add(new JsonObject { ["name"] = tag.Name, ["color"] = tag.Color, ["color2"] = tag.Color2 });
 
                     featuredPlayers.Add(new JsonObject
                     {
+                        ["friendCode"] = profile.FriendCode,
                         ["displayName"] = display,
                         ["verified"] = profile.Verified,
                         ["creator"] = profile.Creator,
@@ -208,7 +228,7 @@ app.MapGet("/rooms", async () =>
                     });
                 }
 
-                AddVerified(JsonRead.String(game, "hostFriendCode", "hostFc", "host_friend_code"),
+                AddPlayerProfile(JsonRead.String(game, "hostFriendCode", "hostFc", "host_friend_code"),
                     JsonRead.String(game, "host", "hostName", "host_name"));
 
                 if (game["players"] is JsonArray players)
@@ -220,7 +240,7 @@ app.MapGet("/rooms", async () =>
                             ?? (client is null ? null : JsonRead.String(client, "friendCode", "friendcode", "friend_code"));
                         var playerName = JsonRead.String(player, "name", "playerName", "player_name")
                             ?? (client is null ? null : JsonRead.String(client, "name", "playerName", "player_name"));
-                        AddVerified(friendCode, playerName);
+                        AddPlayerProfile(friendCode, playerName);
                     }
                 }
 
