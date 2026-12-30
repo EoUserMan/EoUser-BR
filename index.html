@@ -16,9 +16,11 @@
       <span><b>EoUser-BR</b><small>REGIÃO DA COMUNIDADE</small></span>
     </a>
     
-    <nav id="mainNav">
-      <a href="#inicio" class="active">Início</a><a href="instalar/">Jogar</a><a href="#salas">Salas</a><a href="#ranking">Ranking</a><a href="#minha-conta">Minha conta</a>
-      <a href="#criadores">Criadores</a><a href="#ajuda">Ajuda</a><a href="#perfil">Perfis</a><a id="ccPanelNav" class="hidden nav-admin" href="#cc-panel">Painel CC <span class="lock-icon">✳</span></a><a id="ownerAdminNav" class="hidden nav-admin" href="#admin">Admin <span class="lock-icon">▣</span></a>
+    <nav id="mainNav" aria-label="Navegação principal">
+      <a href="#inicio" class="active"><span class="bottom-nav-icon">⌂</span><span>Início</span></a>
+      <a href="#salas"><span class="bottom-nav-icon">▷</span><span>Jogar</span></a>
+      <a href="#ranking"><span class="bottom-nav-icon">♜</span><span>Ranking</span></a>
+      <a href="#minha-conta"><span class="bottom-nav-icon">♙</span><span>Conta</span></a>
     </nav>
   </header>
 
@@ -82,6 +84,7 @@
     </section>
 
     <section class="section-wrap section tab-page hidden" id="salas">
+      <nav class="section-tabs" aria-label="Abas desta seção"><a href="#salas" class="active">Salas</a><a href="instalar/">Como jogar</a></nav>
       <div class="section-heading">
         <div><div class="eyebrow">PARTIDAS AO VIVO</div><h2>Salas públicas</h2><p>Salas públicas visíveis no servidor neste momento.</p></div>
         <button class="button button-outline small" id="refreshRooms">↻ Atualizar</button>
@@ -91,6 +94,7 @@
     </section>
 
     <section class="section-wrap section tab-page hidden" id="ranking">
+      <nav class="section-tabs" aria-label="Abas desta seção"><a href="#ranking" class="active">Ranking</a><a href="#criadores">Criadores</a><a href="#ajuda">Ajuda</a></nav>
       <div class="section-heading"><div><div class="eyebrow">DESTAQUES DA COMUNIDADE</div><h2>Ranking</h2><p>O ranking competitivo será exibido quando a coleta de estatísticas validadas estiver ativa.</p></div></div>
       <div class="coming-panel"><div class="coming-icon">↗</div><div><b>Estatísticas em preparação</b><p>Partidas, vitórias, tarefas e eliminações precisam ser registradas e validadas pelo servidor. Nenhum ponto fictício será exibido.</p></div><span class="status-pill muted">EM PREPARAÇÃO</span></div>
     </section>
@@ -118,6 +122,7 @@
     </section>
 
     <section class="section-wrap section tab-page hidden" id="minha-conta">
+      <nav class="section-tabs" aria-label="Abas desta seção"><a href="#minha-conta" class="active">Minha conta</a><a href="#perfil">Perfis</a><a id="ccPanelNav" class="hidden" href="#cc-panel">Painel CC</a><a id="ownerAdminNav" class="hidden" href="#admin">Admin</a></nav>
       <div class="section-heading">
         <div><div class="eyebrow">SUA IDENTIDADE EOUSER-BR</div><h2>Minha conta</h2><p>Veja suas partidas, gerencie seu nome no portal e acompanhe sua coleção de códigos personalizados.</p></div>
       </div>
