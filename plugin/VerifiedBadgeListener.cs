@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Net.Http.Json;
 using Empostor.Api.Events;
 using Empostor.Api.Events.Game.Player;
@@ -6,14 +8,17 @@ using Microsoft.Extensions.Logging;
 namespace EoUserBRPlugin;
 
 /// <summary>
-/// Adds a text-based verified mark to the replicated player name.
-/// This path does not require the EoUserBRBadge client DLL.
+/// Adds CC tags before the player name and the verified label after it.
+/// Tags are read from the public EoUser-BR profile API.
 /// </summary>
 public sealed class VerifiedBadgeListener : IEventListener
 {
-    // U+2713 CHECK MARK + U+20DD COMBINING ENCLOSING CIRCLE.
-    // The stock game's font decides whether the enclosing circle is rendered.
-    private const string TextBadge = " ✓\u20DD";
+    // Invisible delimiters mark the decorated prefix so reconnects can remove
+    // an old tag even if that tag has since been edited or deleted.
+    private const string TagStartMarker = "\u2060";
+    private const string TagEndMarker = "\u2061";
+    private const string LegacyTextBadge = " ✓\u20DD";
+    private const string VerifiedLabel = " [Verificado]";
 
     private static readonly HttpClient Http = new()
     {
@@ -50,42 +55,102 @@ public sealed class VerifiedBadgeListener : IEventListener
             if (string.IsNullOrWhiteSpace(currentName))
                 return;
 
-            // Remove both the previous invisible markers and this visible mark,
-            // so reconnects never stack duplicate badges.
-            var cleanName = currentName
-                .Replace("\u2063", string.Empty, StringComparison.Ordinal)
-                .Replace("\u2064", string.Empty, StringComparison.Ordinal)
-                .Replace(TextBadge, string.Empty, StringComparison.Ordinal)
-                .Trim();
-
+            var cleanName = RemovePreviousDecorations(currentName);
             if (string.IsNullOrWhiteSpace(cleanName))
                 return;
 
-            var desiredName = profile?.Verified == true
-                ? cleanName + TextBadge
-                : cleanName;
+            var tagPrefix = BuildTagPrefix(profile);
+            var verifiedSuffix = profile?.Verified == true ? VerifiedLabel : string.Empty;
+            var desiredName = tagPrefix + cleanName + verifiedSuffix;
 
             if (!string.Equals(currentName, desiredName, StringComparison.Ordinal))
                 await e.PlayerControl.SetNameAsync(desiredName);
 
-            if (profile?.Verified == true)
+            if (!string.IsNullOrEmpty(tagPrefix) || profile?.Verified == true)
             {
                 _logger.LogInformation(
-                    "[EoUser-BR] Text verification mark applied for {FriendCode}.",
-                    friendCode);
+                    "[EoUser-BR] Name decorations applied for {FriendCode}: tags={TagCount}, verified={Verified}.",
+                    friendCode,
+                    profile?.Tags?.Count ?? 0,
+                    profile?.Verified == true);
             }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
                 ex,
-                "[EoUser-BR] Could not apply verified mark for {FriendCode}.",
+                "[EoUser-BR] Could not apply profile tags for {FriendCode}.",
                 friendCode);
         }
+    }
+
+    private static string BuildTagPrefix(ProfileStatus? profile)
+    {
+        var labels = (profile?.Tags ?? [])
+            .Select(tag => SanitizeTagName(tag.Name))
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(2)
+            .Select(name => "[" + name + "]")
+            .ToArray();
+
+        if (labels.Length == 0)
+            return string.Empty;
+
+        return TagStartMarker + string.Join(" ", labels) + TagEndMarker + " ";
+    }
+
+    private static string SanitizeTagName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        var safe = new string(value.Trim()
+            .Where(character => char.IsLetterOrDigit(character) || character is ' ' or '_' or '-')
+            .ToArray());
+
+        safe = string.Join(" ", safe.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return safe.Length > 14 ? safe[..14] : safe;
+    }
+
+    private static string RemovePreviousDecorations(string value)
+    {
+        var clean = value
+            .Replace("\u2063", string.Empty, StringComparison.Ordinal)
+            .Replace("\u2064", string.Empty, StringComparison.Ordinal)
+            .Replace(LegacyTextBadge, string.Empty, StringComparison.Ordinal);
+
+        while (true)
+        {
+            var start = clean.IndexOf(TagStartMarker, StringComparison.Ordinal);
+            if (start < 0)
+                break;
+
+            var end = clean.IndexOf(TagEndMarker, start + TagStartMarker.Length, StringComparison.Ordinal);
+            if (end < 0)
+            {
+                clean = clean.Remove(start, TagStartMarker.Length);
+                continue;
+            }
+
+            clean = clean.Remove(start, end + TagEndMarker.Length - start);
+        }
+
+        clean = clean.Trim();
+        if (clean.EndsWith(VerifiedLabel, StringComparison.Ordinal))
+            clean = clean[..^VerifiedLabel.Length].TrimEnd();
+
+        return clean;
     }
 
     private sealed class ProfileStatus
     {
         public bool Verified { get; set; }
+        public List<ProfileTag>? Tags { get; set; }
+    }
+
+    private sealed class ProfileTag
+    {
+        public string? Name { get; set; }
     }
 }
