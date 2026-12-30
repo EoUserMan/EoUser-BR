@@ -224,18 +224,128 @@
     catch { toast("Não foi possível copiar automaticamente."); }
   });
 
-  $("ccForm")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget, data = Object.fromEntries(new FormData(form).entries());
-    data.friendCode = String(data.friendCode || "").trim();
-    if (!fcValid(data.friendCode)) return setFeedback("ccFeedback", "Friend Code inválido. Confira o formato Nome#1234.", true);
-    const button = form.querySelector("button[type=submit]"); button.disabled = true;
+  const creatorStatusLabels = {
+    not_started: "NÃO INICIADO",
+    code_created: "CÓDIGO GERADO",
+    waiting_for_code: "CÓDIGO NÃO ENCONTRADO",
+    retry_required: "TENTE NOVAMENTE",
+    awaiting_review: "AGUARDANDO EQUIPE",
+    approved: "CC APROVADO",
+    rejected: "SOLICITAÇÃO RECUSADA",
+    verified: "CANAL CONFIRMADO"
+  };
+  let creatorVerificationLoading = false;
+
+  async function loadCreatorVerification() {
+    const form = $("creatorVerificationForm");
+    const connection = $("creatorConnectionRequired");
+    if (!form || creatorVerificationLoading) return;
+    if (!getIdentityInfo()) {
+      if (connection) {
+        connection.classList.remove("hidden");
+        connection.textContent = "Para solicitar o cargo de CC, entre no Among Us da região e digite /site para conectar sua conta.";
+      }
+      form.querySelectorAll("input,button").forEach(control => control.disabled = true);
+      return;
+    }
+
+    creatorVerificationLoading = true;
     try {
-      const result = await request("/cc-requests", { method:"POST", body:JSON.stringify(data) });
-      setFeedback("ccFeedback", result.message || "Solicitação enviada para análise.");
-      form.reset();
-    } catch (e) { setFeedback("ccFeedback", e.message, true); }
-    finally { button.disabled = false; }
+      const data = await accountRequest("/account/creator-verification");
+      if (connection) connection.classList.add("hidden");
+      form.querySelectorAll("input,button").forEach(control => control.disabled = false);
+      $("creatorVerificationCode").textContent = data.code || "Seu código ainda não foi gerado";
+      if (data.channelUrl) $("creatorChannelUrl").value = data.channelUrl;
+      $("creatorCopyButton").classList.toggle("hidden", !data.code);
+      const status = data.status || "not_started";
+      const statusElement = $("creatorVerificationStatus");
+      statusElement.textContent = creatorStatusLabels[status] || status.toUpperCase();
+      statusElement.classList.toggle("muted", !["awaiting_review","approved"].includes(status));
+      const locked = ["awaiting_review","approved"].includes(status) || data.creator === true;
+      $("creatorGenerateButton").disabled = locked;
+      $("creatorVerifyButton").disabled = locked || !data.code;
+      $("creatorChannelUrl").disabled = locked;
+      if (status === "awaiting_review") {
+        setFeedback("creatorVerificationFeedback", "Canal confirmado! Sua solicitação está aguardando a análise da equipe.");
+      } else if (status === "approved" || data.creator === true) {
+        setFeedback("creatorVerificationFeedback", "Sua solicitação foi aprovada. Você já faz parte dos Criadores de Conteúdo!");
+      } else if (status === "rejected") {
+        setFeedback("creatorVerificationFeedback", "A solicitação anterior foi recusada. Gere um novo código para tentar novamente.", true);
+      } else if (status === "waiting_for_code") {
+        setFeedback("creatorVerificationFeedback", "Ainda não encontrei o código. Confira a descrição pública do canal e tente novamente.", true);
+      } else if (status === "retry_required") {
+        setFeedback("creatorVerificationFeedback", "Não consegui consultar o canal agora. Confira o link e tente novamente.", true);
+      } else {
+        setFeedback("creatorVerificationFeedback", "");
+      }
+    } catch (e) {
+      if (connection) {
+        connection.classList.remove("hidden");
+        connection.textContent = e.message + " Entre novamente pelo comando /site, se necessário.";
+      }
+      form.querySelectorAll("input,button").forEach(control => control.disabled = true);
+    } finally {
+      creatorVerificationLoading = false;
+    }
+  }
+
+  $("creatorGenerateButton")?.addEventListener("click", async () => {
+    const channelUrl = $("creatorChannelUrl").value.trim();
+    if (!channelUrl) {
+      setFeedback("creatorVerificationFeedback", "Informe o link do seu canal do YouTube antes de gerar o código.", true);
+      $("creatorChannelUrl").focus();
+      return;
+    }
+    const button = $("creatorGenerateButton");
+    button.disabled = true;
+    try {
+      const result = await accountRequest("/account/creator-verification/start", {
+        method:"POST",
+        body:JSON.stringify({ channelUrl })
+      });
+      $("creatorVerificationCode").textContent = result.code || "Código não retornado";
+      $("creatorCopyButton").classList.toggle("hidden", !result.code);
+      setFeedback("creatorVerificationFeedback", result.message || "Código gerado. Coloque-o na descrição do canal e clique em Conferir.");
+      await loadCreatorVerification();
+    } catch (e) {
+      setFeedback("creatorVerificationFeedback", e.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("creatorCopyButton")?.addEventListener("click", async () => {
+    const code = $("creatorVerificationCode")?.textContent || "";
+    if (!code || code === "Seu código ainda não foi gerado") return;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast("Código copiado.");
+    } catch {
+      setFeedback("creatorVerificationFeedback", "Não foi possível copiar automaticamente. Selecione e copie o código.", true);
+    }
+  });
+
+  $("creatorVerificationForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const channelUrl = $("creatorChannelUrl").value.trim();
+    if (!channelUrl) {
+      setFeedback("creatorVerificationFeedback", "Informe o link do canal do YouTube.", true);
+      return;
+    }
+    const button = $("creatorVerifyButton");
+    button.disabled = true;
+    try {
+      const result = await accountRequest("/account/creator-verification/submit", {
+        method:"POST",
+        body:JSON.stringify({ channelUrl })
+      });
+      setFeedback("creatorVerificationFeedback", result.message || "Conferência concluída.");
+      await loadCreatorVerification();
+    } catch (e) {
+      setFeedback("creatorVerificationFeedback", e.message, true);
+    } finally {
+      button.disabled = false;
+    }
   });
 
   $("profileForm")?.addEventListener("submit", async (event) => {
@@ -735,6 +845,7 @@
   function activateFromHash() {
     const requested = (window.location.hash || "#inicio").slice(1);
     activateTab(requested);
+    if (requested === "criadores") loadCreatorVerification();
   }
   window.addEventListener("hashchange", activateFromHash);
   document.addEventListener("click", (event) => {
@@ -748,6 +859,7 @@
     history.replaceState(null, "", "#" + id);
     activateTab(id);
     if (id === "minha-conta") loadAccount();
+    if (id === "criadores") loadCreatorVerification();
     if (id === "cc-panel") loadCcPanel();
     $("mainNav")?.classList.remove("open");
   });
