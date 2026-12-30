@@ -21,7 +21,7 @@ public sealed class VerifiedBadgeListener : IEventListener
     private const string TagStartMarker = "\u2060";
     private const string TagEndMarker = "\u2061";
     private const string LegacyTextBadge = " ✓\u20DD";
-    private const string VerifiedLabel = " [Verificado]";
+    private const string LegacyVerifiedLabel = " [Verificado]";
 
     private static readonly HttpClient Http = new()
     {
@@ -80,7 +80,8 @@ public sealed class VerifiedBadgeListener : IEventListener
                 return;
 
             var tagPrefix = BuildTagPrefix(profile);
-            var verifiedSuffix = profile?.Verified == true ? VerifiedLabel : string.Empty;
+            // The verified indicator is a symbol, not the literal word "[Verificado]".
+            var verifiedSuffix = profile?.Verified == true ? LegacyTextBadge : string.Empty;
             var desiredName = tagPrefix + cleanName + verifiedSuffix;
 
             if (!string.Equals(currentName, desiredName, StringComparison.Ordinal))
@@ -147,11 +148,18 @@ public sealed class VerifiedBadgeListener : IEventListener
     private static string BuildTagPrefix(ProfileStatus? profile)
     {
         var labels = (profile?.Tags ?? [])
-            .Select(tag => SanitizeTagName(tag.Name))
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(tag => new
+            {
+                Name = SanitizeTagName(tag.Name),
+                Color = TagColorHex(tag.Color)
+            })
+            .Where(tag => !string.IsNullOrWhiteSpace(tag.Name))
+            .GroupBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
             .Take(2)
-            .Select(name => "[" + name + "]")
+            // Among Us player names are rendered with TextMeshPro rich text.
+            // Apply the selected CC tag color to the complete [TAG] label.
+            .Select(tag => $"<color={tag.Color}>[{tag.Name}]</color>")
             .ToArray();
 
         if (labels.Length == 0)
@@ -159,6 +167,28 @@ public sealed class VerifiedBadgeListener : IEventListener
 
         return TagStartMarker + string.Join(" ", labels) + TagEndMarker + " ";
     }
+
+    private static string TagColorHex(string? color) => color?.Trim().ToLowerInvariant() switch
+    {
+        "white" => "#F1F4F7",
+        "red" => "#FF9CA3",
+        "blue" => "#9CC9FF",
+        "purple" => "#D8B5FF",
+        "yellow" => "#FFE19B",
+        "orange" => "#FFC29B",
+        "pink" => "#FFB5D2",
+        "cyan" => "#9CECF4",
+        "lime" => "#D1F59A",
+        "teal" => "#98E6D3",
+        "indigo" => "#B9BAFF",
+        "magenta" => "#F2A8EC",
+        "gold" => "#FFE59A",
+        "gray" => "#D1D5DB",
+        "black" => "#F2F3F4",
+        "coral" => "#FFB1A6",
+        "sky" => "#A8DDFF",
+        _ => "#9AF0C2"
+    };
 
     private static string SanitizeTagName(string? value)
     {
@@ -197,8 +227,8 @@ public sealed class VerifiedBadgeListener : IEventListener
         }
 
         clean = clean.Trim();
-        if (clean.EndsWith(VerifiedLabel, StringComparison.Ordinal))
-            clean = clean[..^VerifiedLabel.Length].TrimEnd();
+        if (clean.EndsWith(LegacyVerifiedLabel, StringComparison.Ordinal))
+            clean = clean[..^LegacyVerifiedLabel.Length].TrimEnd();
 
         return clean;
     }
@@ -213,5 +243,7 @@ public sealed class VerifiedBadgeListener : IEventListener
     private sealed class ProfileTag
     {
         public string? Name { get; set; }
+        public string? Color { get; set; }
+        public string? Color2 { get; set; }
     }
 }
