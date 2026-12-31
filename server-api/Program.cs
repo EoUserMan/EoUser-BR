@@ -448,8 +448,11 @@ app.MapPost("/community/moderators", async (HttpContext context, CommunityModera
 {
     var identity = await ResolveSiteIdentityAsync(GetBearer(context));
     if (identity is null) return Results.Unauthorized();
+    var targetFriendCode = (input.FriendCode ?? "").Trim();
+    if (!FriendCode.IsValid(targetFriendCode))
+        return Results.BadRequest(new { error = "Friend Code do moderador inválido." });
     var result = communityQueue.SetModerator(identity.FriendCode, ownerFriendCode,
-        input.FriendCode ?? "", input.Enabled);
+        targetFriendCode, input.Enabled);
     return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
 });
 
