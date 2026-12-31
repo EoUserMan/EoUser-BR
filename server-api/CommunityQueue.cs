@@ -24,6 +24,9 @@ public sealed class CommunityQueueService
         _state.BannedFriendCodes ??= new(StringComparer.OrdinalIgnoreCase);
         _state.MutedUntil ??= new(StringComparer.OrdinalIgnoreCase);
         _state.Audit ??= new();
+        _state.Moderators = new HashSet<string>(_state.Moderators, StringComparer.OrdinalIgnoreCase);
+        _state.BannedFriendCodes = new HashSet<string>(_state.BannedFriendCodes, StringComparer.OrdinalIgnoreCase);
+        _state.MutedUntil = new Dictionary<string, DateTimeOffset>(_state.MutedUntil, StringComparer.OrdinalIgnoreCase);
         lock (_gate) EnsureCallerLocked();
     }
 
@@ -82,6 +85,8 @@ public sealed class CommunityQueueService
                 return (false, "Sua participação no Jogar Comigo está bloqueada.", 0);
             if (_state.Queue.Any(q => string.Equals(q.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase)))
                 return (true, "", _state.Queue.FindIndex(q => string.Equals(q.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase)) + 1);
+            if (_state.Queue.Count >= Math.Max(1, (_state.Room.MaxPlayers - 1)))
+                return (false, "A sala já atingiu o limite de participantes da fila.", 0);
             if (_state.Queue.Count >= 100) return (false, "A fila atingiu o limite temporário.", 0);
             _state.Queue.Add(new CommunityQueueMember
             {
@@ -232,8 +237,8 @@ public sealed class CommunityQueueService
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(target) || string.Equals(target, owner, StringComparison.OrdinalIgnoreCase))
-                    return (false, "Alvo inválido.");
+                if (!FriendCode.IsValid(target) || string.Equals(target, owner, StringComparison.OrdinalIgnoreCase))
+                    return (false, "Friend Code do alvo inválido.");
                 if (action == "kick")
                 {
                     var member = _state.Queue.FirstOrDefault(q => string.Equals(q.FriendCode, target, StringComparison.OrdinalIgnoreCase));
@@ -267,7 +272,7 @@ public sealed class CommunityQueueService
         lock (_gate)
         {
             if (!string.Equals(actor, owner, StringComparison.OrdinalIgnoreCase)) return (false, "Somente EoUser pode nomear moderadores.");
-            if (string.IsNullOrWhiteSpace(target) || string.Equals(target, owner, StringComparison.OrdinalIgnoreCase))
+            if (!FriendCode.IsValid(target) || string.Equals(target, owner, StringComparison.OrdinalIgnoreCase))
                 return (false, "Friend Code do moderador inválido.");
             if (enabled) _state.Moderators.Add(target.Trim());
             else _state.Moderators.Remove(target.Trim());
