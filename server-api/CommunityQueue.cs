@@ -85,8 +85,8 @@ public sealed class CommunityQueueService
                 return (false, "Sua participação no Jogar Comigo está bloqueada.", 0);
             if (_state.Queue.Any(q => string.Equals(q.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase)))
                 return (true, "", _state.Queue.FindIndex(q => string.Equals(q.FriendCode, friendCode, StringComparison.OrdinalIgnoreCase)) + 1);
-            if (_state.Queue.Count >= Math.Max(1, (_state.Room.MaxPlayers - 1)))
-                return (false, "A sala já atingiu o limite de participantes da fila.", 0);
+            if (_state.Room.JoinedPlayers + _state.Queue.Count >= Math.Max(1, (_state.Room.MaxPlayers - 1)))
+                return (false, "A sala já atingiu o limite total de participantes.", 0);
             if (_state.Queue.Count >= 100) return (false, "A fila atingiu o limite temporário.", 0);
             _state.Queue.Add(new CommunityQueueMember
             {
@@ -134,6 +134,7 @@ public sealed class CommunityQueueService
                 return (true, "");
             }
             _state.Queue.Remove(member);
+            _state.Room.JoinedPlayers++;
             AddSystemMessageLocked(member.DisplayName + " confirmou que entrou na sala.");
             _state.Audit.Add(new CommunityModerationEntry { ActorFriendCode = _state.Room.HostFriendCode, TargetFriendCode = friendCode, Action = "joined", Reason = "Entrada confirmada pelo participante." });
             ResetCallerLocked();
@@ -234,6 +235,7 @@ public sealed class CommunityQueueService
             {
                 var msg = _state.Messages.FirstOrDefault(m => m.Id == messageId);
                 if (msg is null) return (false, "Mensagem não encontrada.");
+                target = msg.FriendCode;
                 msg.Deleted = true;
                 msg.Text = "Mensagem removida pela moderação.";
             }
@@ -312,7 +314,7 @@ public sealed class CommunityQueueService
             var seconds = _state.CurrentCallAt is null ? 0 : Math.Max(0, 10 - (int)(DateTimeOffset.UtcNow - _state.CurrentCallAt.Value).TotalSeconds);
             return new
             {
-                room = profile is null ? null : new { profile.Id, profile.HostFriendCode, profile.LobbyCode, profile.MaxPlayers, profile.OpenedAt },
+                room = profile is null ? null : new { profile.Id, profile.HostFriendCode, profile.LobbyCode, profile.MaxPlayers, profile.JoinedPlayers, profile.OpenedAt },
                 queue = _state.Queue.Select((item, index) => new { item.FriendCode, item.DisplayName, item.JoinedAt, position = index + 1, isCurrent = string.Equals(item.FriendCode, _state.CurrentCallerFriendCode, StringComparison.OrdinalIgnoreCase) }).ToArray(),
                 position = _state.Queue.FindIndex(q => string.Equals(q.FriendCode, viewer, StringComparison.OrdinalIgnoreCase)) + 1,
                 currentCallerFriendCode = _state.CurrentCallerFriendCode,
@@ -321,7 +323,13 @@ public sealed class CommunityQueueService
                 needsManualFallback = _state.NeedsManualFallback,
                 isOwner = string.Equals(viewer, owner, StringComparison.OrdinalIgnoreCase),
                 isModerator = IsStaffLocked(viewer, owner) && !string.Equals(viewer, owner, StringComparison.OrdinalIgnoreCase),
-                messages = _state.Messages.Where(m => !m.Deleted || IsStaffLocked(viewer, owner)).OrderBy(m => m.CreatedAt).TakeLast(60).Select(m => new { m.Id, m.FriendCode, m.DisplayName, m.Text, m.CreatedAt, m.Deleted }).ToArray(),
+                messages = (_state.Room is not null &&
+                    (string.Equals(viewer, _state.Room.HostFriendCode, StringComparison.OrdinalIgnoreCase) ||
+                     _state.Queue.Any(q => string.Equals(q.FriendCode, viewer, StringComparison.OrdinalIgnoreCase)) ||
+                     IsStaffLocked(viewer, owner)))
+                    ? _state.Messages.Where(m => !m.Deleted || IsStaffLocked(viewer, owner)).OrderBy(m => m.CreatedAt).TakeLast(60)
+                        .Select(m => new { m.Id, m.FriendCode, m.DisplayName, m.Text, m.CreatedAt, m.Deleted, m.System }).ToArray()
+                    : Array.Empty<object>(),
                 moderators = string.Equals(viewer, owner, StringComparison.OrdinalIgnoreCase) ? _state.Moderators.OrderBy(x => x).ToArray() : Array.Empty<string>(),
                 reports = IsStaffLocked(viewer, owner) ? _state.Reports.TakeLast(100).ToArray() : Array.Empty<CommunityMessageReport>(),
                 audit = IsStaffLocked(viewer, owner) ? _state.Audit.TakeLast(100).ToArray() : Array.Empty<CommunityModerationEntry>()
@@ -395,6 +403,7 @@ public sealed class CommunityRoom
     public string HostFriendCode { get; set; } = "";
     public string LobbyCode { get; set; } = "";
     public int MaxPlayers { get; set; } = 15;
+    public int JoinedPlayers { get; set; }
     public DateTimeOffset OpenedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 public sealed class CommunityQueueMember
