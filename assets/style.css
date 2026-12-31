@@ -1025,3 +1025,104 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .account-stats{grid-template-columns:1fr!important}
   .section{padding-top:24px!important}
 }
+
+
+/* EoUser-BR — unified dark theme + original VCR OSD Mono */
+@font-face{
+  font-family:"VCR OSD Mono";
+  src:url("data:font/woff2;base64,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") format("woff2");
+  font-style:normal;font-weight:100 900;font-display:swap;
+}
+:root{
+  color-scheme:dark;
+  --bg:#08090b;--panel:#101216;--panel2:#171b22;--line:#292f38;
+  --text:#f4f6f8;--muted:#9ba5b1;--accent:#b8c7ff;--green:#83e7bd;
+}
+html,body,body *{
+  font-family:"VCR OSD Mono",monospace!important;
+}
+body{
+  background:radial-gradient(ellipse at 12% 0%,rgba(83,100,145,.13),transparent 36rem),
+             radial-gradient(ellipse at 94% 18%,rgba(75,90,125,.09),transparent 32rem),#08090b!important;
+  color:#f4f6f8!important;
+}
+.site-header,#mainNav{
+  background:rgba(8,9,11,.96)!important;border-color:#292f38!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.35)!important;
+}
+#mainNav a,#mainNav a span{color:#c4cbd5!important}
+#mainNav a.active,#mainNav a:hover{
+  color:#fff!important;background:#1b2029!important;border-color:#424b5b!important;
+}
+#mainNav .bottom-nav-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:22px!important;height:22px!important}
+#mainNav .bottom-nav-icon svg{display:block!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;overflow:visible!important;color:currentColor!important}
+#mainNav .bottom-nav-icon svg path,#mainNav .bottom-nav-icon svg circle{vector-effect:non-scaling-stroke}
+.hero h1,.home-section-heading h2,.section-heading h2,.section h2,.faq-grid h2,.creator-layout h2,
+.section-dark h2,.section-dark h3,.home-info-card h3,.server-name,.hero-metrics strong,
+.ranking-podium-card strong,.ranking-player-name,.level-panel h3,.account-feature-heading h3,
+.account-section-heading h3,.account-name-line h3,.account-stat b,.faq-list summary{
+  color:#f4f6f8!important;
+}
+.hero h1 span,.text-link,.ranking-position{color:#c1ccff!important}
+.hero-copy>p,.home-section-heading p,.section-heading p,.home-info-card p,.faq-list p,
+.creator-layout p,.level-panel p,.account-feature-heading p,.account-section-heading p,
+.server-host,.room-map,.room-meta,.small-muted,.section-note,.ranking-status,.ranking-updated{
+  color:#a0aab7!important;
+}
+.hero-panel,.room-card,.home-room-card,.home-shortcut,.home-info-card,.form-card,
+.account-locked,.account-summary,.account-stat,.profile-result,.faq-list details,
+.ranking-podium-card,.ranking-row,.match-history-card,.match-history-details,
+.match-detail-stat,.match-player-row,.match-kill-row,.level-panel,.account-feature-panel,
+.steps-card,.coming-panel,.admin-login-card,.admin-dashboard,.admin-stat,.admin-row,
+.team-message-item,.account-code-card,.terms-dialog,.terms-scroll,.notice{
+  background:#11151b!important;color:#f4f6f8!important;
+  border-color:#303844!important;box-shadow:0 8px 26px rgba(0,0,0,.22)!important;
+}
+.home-shortcut b,.home-info-card h3,.account-locked b,.admin-row b,
+.account-stat b,.account-summary h3{color:#f4f6f8!important}
+.home-shortcut small,.home-info-card p,.admin-row p,.account-locked p{color:#a0aab7!important}
+.room-card,.home-room-card,.ranking-podium-card,.ranking-row{background:#11151b!important}
+.room-code,.ranking-podium-card strong,.ranking-player-name{color:#fff!important}
+.copy-code,.ranking-copy,.account-view-tab,.section-tabs a,.step-tab,.admin-tab{
+  background:#1b212a!important;color:#dce2ec!important;border-color:#3a4350!important;
+}
+.account-view-tab.active,.section-tabs a.active,.step-tab.active,.admin-tab.active{
+  background:#293342!important;color:#fff!important;border-color:#56657b!important;
+}
+.button-light,.home-page .button-light{
+  background:#f4f6f8!important;color:#101216!important;border-color:#f4f6f8!important;
+  box-shadow:none!important;
+}
+.button-outline,.home-page .button-outline{
+  background:#151a21!important;color:#f4f6f8!important;border-color:#424b59!important;
+}
+.button-outline:hover,.copy-code:hover{background:#222a35!important}
+input,textarea,select,.ranking-toolbar input,.ranking-toolbar select,
+.profile-search input,.creator-verification-form input,.team-message-form input,
+.team-message-form textarea,.account-edit input,.cc-tag-form input,.cc-tag-form select,
+.cc-tag-form textarea,.admin-panel input,.admin-panel select,.admin-panel textarea,
+.inline-admin-form input,.inline-admin-form select,.form-card input,.form-card textarea,
+.admin-login-card input{
+  background:#090c10!important;color:#f4f6f8!important;border:1px solid #3a4350!important;
+}
+input::placeholder,textarea::placeholder{color:#778392!important}
+label,.form-card label,.admin-login-card label{color:#d6dce5!important}
+.form-feedback{color:#9ba5b1!important}
+.section-dark{background:#0d1116!important;color:#f4f6f8!important;border-color:#292f38!important}
+.section-dark h2,.section-dark h3,.section-dark p{color:#f4f6f8!important}
+.site-footer,footer{background:#08090b!important;color:#9ba5b1!important;border-color:#292f38!important}
+.site-footer a,footer a{color:#d7deea!important}
+.empty-state{background:#11151b!important;color:#a0aab7!important;border-color:#343d49!important}
+.status-pill{background:#14231d!important;color:#a4edc8!important;border-color:#315b46!important}
+.status-pill.offline{background:#28171a!important;color:#ffaaaa!important;border-color:#66353d!important}
+.shortcut-icon{background:#202733!important;color:#dce4f4!important}
+.verified-badge{box-shadow:none!important}
+.terms-gate{background:rgba(0,0,0,.82)!important}
+.terms-dialog{background:#11151b!important;color:#f4f6f8!important}
+.terms-dialog h2,.terms-dialog h3,.terms-dialog p{color:#f4f6f8!important}
+#mainNav a .bottom-nav-icon{color:currentColor!important}
+@media(max-width:820px){
+ #mainNav{background:rgba(8,9,11,.97)!important;border-top:1px solid #303844!important}
+ #mainNav a{color:#aeb8c6!important}
+ #mainNav a.active{background:#1b222c!important;border-color:#3c4655!important;color:#fff!important}
+}
