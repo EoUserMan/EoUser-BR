@@ -27,6 +27,7 @@ var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 };
 
 var store = new SiteStore(dataDirectory, ownerFriendCode, jsonOptions);
+var communityQueue = new CommunityQueueService(dataDirectory);
 var publicHttp = new HttpClient { BaseAddress = new Uri(empostorBaseUrl), Timeout = TimeSpan.FromSeconds(8) };
 var roomsCacheGate = new SemaphoreSlim(1, 1);
 string? cachedPublicRoomsJson = null;
@@ -340,6 +341,116 @@ app.MapGet("/rooms", async () =>
     {
         roomsCacheGate.Release();
     }
+});
+
+
+app.MapGet("/community/state", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    return Results.Ok(communityQueue.Snapshot(identity.FriendCode, ownerFriendCode));
+});
+
+app.MapPost("/community/room/open", async (HttpContext context, CommunityOpenRoomInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase))
+        return Results.StatusCode(403);
+    var result = communityQueue.OpenRoom(identity.FriendCode, input.LobbyCode ?? "", input.MaxPlayers);
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/room/close", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.CloseRoom(identity.FriendCode, ownerFriendCode);
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/queue/join", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    var account = await store.GetAccountAsync(identity.FriendCode);
+    var name = string.IsNullOrWhiteSpace(profile?.DisplayName) ? account.DisplayName : profile.DisplayName;
+    var result = communityQueue.Join(identity.FriendCode, name);
+    return result.Ok
+        ? Results.Ok(new { ok = true, position = result.Position })
+        : Results.Conflict(new { error = result.Error });
+});
+
+app.MapPost("/community/queue/leave", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.Leave(identity.FriendCode);
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/queue/confirm", async (HttpContext context, CommunityConfirmInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.ConfirmEntry(identity.FriendCode, input.Joined);
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/queue/next", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.Advance(identity.FriendCode, ownerFriendCode);
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/chat/send", async (HttpContext context, CommunityChatInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var profile = await store.FindProfileAsync(identity.FriendCode);
+    var account = await store.GetAccountAsync(identity.FriendCode);
+    var name = string.IsNullOrWhiteSpace(profile?.DisplayName) ? account.DisplayName : profile.DisplayName;
+    var result = communityQueue.SendMessage(identity.FriendCode, name, input.Message ?? "");
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/chat/report", async (HttpContext context, CommunityReportInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.ReportMessage(identity.FriendCode, input.MessageId ?? "", input.Reason ?? "");
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapPost("/community/moderation/{action}", async (HttpContext context, string action, CommunityModerationInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.Moderate(
+        identity.FriendCode, ownerFriendCode, action,
+        input.TargetFriendCode ?? "", input.Reason ?? "", input.Minutes, input.MessageId ?? "");
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
+});
+
+app.MapGet("/community/moderators", async (HttpContext context) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    if (!string.Equals(identity.FriendCode, ownerFriendCode, StringComparison.OrdinalIgnoreCase))
+        return Results.StatusCode(403);
+    return Results.Ok(communityQueue.GetModerators(identity.FriendCode, ownerFriendCode));
+});
+
+app.MapPost("/community/moderators", async (HttpContext context, CommunityModeratorInput input) =>
+{
+    var identity = await ResolveSiteIdentityAsync(GetBearer(context));
+    if (identity is null) return Results.Unauthorized();
+    var result = communityQueue.SetModerator(identity.FriendCode, ownerFriendCode,
+        input.FriendCode ?? "", input.Enabled);
+    return result.Ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = result.Error });
 });
 
 app.MapGet("/account", async (HttpContext context) =>
@@ -1115,6 +1226,14 @@ internal sealed record PendingTicket(string FriendCode, DateTimeOffset ExpiresAt
 internal sealed record SiteIdentitySession(string FriendCode, DateTimeOffset ExpiresAt);
 internal sealed record TicketInput(string Token, string FriendCode, long ExpiresAt, string Signature);
 internal sealed record TicketExchangeInput(string Ticket);
+
+internal sealed record CommunityOpenRoomInput(string? LobbyCode, int MaxPlayers);
+internal sealed record CommunityConfirmInput(bool Joined);
+internal sealed record CommunityChatInput(string? Message);
+internal sealed record CommunityReportInput(string? MessageId, string? Reason);
+internal sealed record CommunityModerationInput(string? TargetFriendCode, string? Reason, int Minutes, string? MessageId);
+internal sealed record CommunityModeratorInput(string? FriendCode, bool Enabled);
+
 internal sealed record AccountProfileInput(string? DisplayName);
 internal sealed record AccountRoomCodeInput(string? RoomCode);
 internal sealed record TermsAcceptanceInput(string? Version);
