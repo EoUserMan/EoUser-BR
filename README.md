@@ -39,6 +39,28 @@ curl -fsS https://eouser-br.duckdns.org:20991/siteapi/health
 journalctl -u eouser-br-site-api.service -n 60 --no-pager
 ```
 
+## Jogar Comigo API
+
+A API inclui um serviço persistente de fila e chat para o UserMods. Ele usa a identidade privada emitida pelo ticket do comando `/site`; Friend Code digitado em formulário não autentica ninguém.
+
+Endpoints autenticados pelo Bearer token:
+- `GET /community/state`
+- `POST /community/room/open` e `POST /community/room/close`
+- `POST /community/queue/join`, `/leave`, `/confirm` e `/next`
+- `POST /community/chat/send` e `/community/chat/report`
+- `POST /community/moderation/{delete|mute|kick|ban}`
+- `GET /community/moderators` e `POST /community/moderators`
+
+A sala é aberta manualmente pelo proprietário. A fila chama o próximo participante com uma janela de dez segundos. A vaga permanece com o participante até ele confirmar a entrada; se não conseguir, a chamada exige orientação manual. Somente o proprietário pode nomear moderadores. Ações e denúncias são registradas em `jogar-comigo.json` no diretório de dados privado da API.
+
+O serviço foi compilado pelo workflow da API e pelo workflow Pages. Para ativá-lo no VPS existente, execute o procedimento oficial da seção **Instalar no VPS** para que o instalador baixe e publique a versão atual do repositório.
+
+Limites da primeira versão:
+- A fila e o chat usam atualização por consulta HTTP; não são WebSocket.
+- Notificações push em segundo plano ainda não estão integradas a um provedor push.
+- A entrada automática na sala do Among Us ainda não existe; o jogador copia o código, abre o jogo e confirma a entrada manualmente.
+- O filtro de linguagem é uma lista básica inicial e precisa de revisão contínua.
+
 ## Conta pessoal e coleção de códigos
 - O comando `/site` (e o alias `#site`) abre um ticket privado para conectar o navegador à conta identificada pelo Friend Code.
 - A aba **Minha conta** mostra partidas concluídas, status do perfil e a coleção dos 30 códigos personalizados, além de permitir alterar o nome de exibição no portal.
