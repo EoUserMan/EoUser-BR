@@ -150,6 +150,8 @@ public sealed class CommunityQueueService
             if (_state.Room is null) return (false, "Não há sala aberta.");
             if (!IsStaffLocked(actor, owner)) return (false, "Somente a equipe pode avançar a fila.");
             EnsureCallerLocked();
+            if (!_state.NeedsManualFallback)
+                return (false, "A chamada ainda está dentro da janela de dez segundos.");
             var current = _state.Queue.FirstOrDefault(q => string.Equals(q.FriendCode, _state.CurrentCallerFriendCode, StringComparison.OrdinalIgnoreCase));
             if (current is null) return (false, "Não existe chamada ativa.");
             _state.Queue.Remove(current);
